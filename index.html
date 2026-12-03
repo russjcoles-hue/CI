@@ -10153,7 +10153,7 @@ const CH = (() => {
   function showPatchNotes() {
     const list = (t, xs) => xs.length ? `<h4 class="pn-h">${t}</h4><ul class="pn-list">${xs.map(x => `<li>${e$(x)}</li>`).join("")}</ul>` : "";
     openOv(sheetHead("What's changed", "📋 Patch notes") + `<div class="sheet-body pn">${PATCH.map((p, i) => `<section class="pn-v-sec ${i ? "old" : ""}"><h3>v${p.v} · ${e$(p.title)} <small>${e$(p.date)}</small></h3><p class="pn-sum">${e$(p.sum)}</p>
-      ${list("Major", p.major)}${list("Minor", p.minor)}${list("Small", p.small)}</section>`).join("")}</div><div class="sheet-foot"><button class="primary" data-act="close" data-focus>Done</button></div>`);
+      ${list("Major", p.major)}${list("Minor", p.minor)}${list("Insignificant", p.small)}</section>`).join("")}</div><div class="sheet-foot"><button class="primary" data-act="close" data-focus>Done</button></div>`);
   }
   window.showPatchNotes = showPatchNotes;
   if (typeof SET_ACTS === "object") SET_ACTS["patch-notes"] = () => showPatchNotes();
