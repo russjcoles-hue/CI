@@ -3682,6 +3682,8 @@ var qrcode = function() {
     const quizOn = cfg => cfg.quiz === "on";
     const typeAt = (cfg, i) => quizOn(cfg) && i === QUIZ_SQ ? "Quiz" : TYPE[i];
     const r5 = v => Math.round(v / 5) * 5;
+    // career-mode perks: a team's stat levels (0 to 10) shave or add a little. cfg.perks = { team: { rc, da, fl, sf, pe, su } }; no perks, no change
+    const pk = (cfg, t, k) => (cfg && cfg.perks && cfg.perks[t] && +cfg.perks[t][k]) || 0;
     const wasteCosts = W => [0, 10, r5(W / 4), r5(W / 2)];
     // Option pools (games set up with cfg.opts): an audit or a waste shows three options from a bigger pool, in a random order.
     // At least one partly works or better (usually one gets to the cause), at least one doesn't. Each option: [text, cost, how well it works 0-3, why]
@@ -3707,6 +3709,7 @@ var qrcode = function() {
       if (set[k - 1][1] > avail) { let b = 0; set.forEach((o, j) => { if (o[1] < set[b][1]) b = j; }); k = b + 1; }
       return { k, cost: set[k - 1][1], g: set[k - 1][2], oi: set[k - 1][0] };
     }
+    const fuPk = (cfg, t, a) => { const c = fuCost(a), rc = pk(cfg, t, "rc"); return rc ? r5(c * (1 - .04 * rc)) : c; };  // Root Cause: the auditor's bills come in lower
     const fuCost = a => a.g !== undefined ? [3 * a.fu, 2 * a.fu, r5(a.fu / 2), 0][a.g] : a.choice === 1 ? (a.fuA != null ? a.fuA : 2 * a.fu) : (a.choice === 2 ? (a.fuB != null ? a.fuB : Math.round(a.fu / 2)) : 0);  // what a quick fix or a review costs when the auditor's back
     const quizSum = q => !q ? 0 : (q.pass ? QUIZ_PASS : (q.d || []).reduce((a, v) => a + ([QUIZ_RIGHT, QUIZ_WRONG, 0].includes(v) ? v : 0), 0));
     function quizCash(P, dec) { return P.quiz && dec && dec.quiz ? quizSum(dec.quiz) : 0; }
@@ -3788,7 +3791,7 @@ var qrcode = function() {
         }
       }
       const cmst = S.cm[team];
-      const waste = DT === "Waste" ? (cmst > 0 ? 0 : RENT[dest]) : 0;
+      const fl = pk(cfg, team, "fl"), waste = DT === "Waste" ? (cmst > 0 ? 0 : (fl ? r5(RENT[dest] * (1 - .04 * fl)) : RENT[dest])) : 0;  // Flow: wastes cost less
       const cmused = (DT === "Waste" && cmst > 0) ? 1 : 0;
       const wfix = cfg.wfix && DT === "Waste" && !cmused ? 1 : 0;  // the waste happened: now decide how to fix it (A, B or C), like an audit
       const gemba = DT === "Gemba" ? 1 : 0;
@@ -3798,15 +3801,16 @@ var qrcode = function() {
       for (const a of S.audits) if (a.team === team && a.due === tt1) {
         const potNow = potst + fupot; let c = 0, p = 0;
         const fixed = a.g !== undefined ? a.g === 3 : a.choice === 3;
-        if (fixed) { c = potNow; p = -potNow; } else { c = -fuCost(a); p = fuCost(a); }
+        if (fixed) { c = potNow; p = -potNow; } else { const fc = fuPk(cfg, team, a); c = -fc; p = fc; }
         fucash += c; fupot += p; fuc = a.choice; fub = a.fu;
         fuList.push({ choice: a.choice, fu: a.fu, cash: c, pot: p, spot: !!a.spot, waste: !!a.waste, card: a.card, sq: a.sq === undefined ? -1 : a.sq, g: a.g, oi: a.oi });
       }
       let tl = 0; for (let s = 0; s < 40; s++) if (Math.floor(st[s] / 10) === team) tl += st[s] % 10;
-      const cardc = ({ 1: amt, 2: -amt, 3: -amt, 7: amt * (teams - 1), 8: -amt * (teams - 1), 10: -amt * tl })[eff] || 0;
+      const cardc0 = ({ 1: amt, 2: -amt, 3: -amt, 7: amt * (teams - 1), 8: -amt * (teams - 1), 10: -amt * tl })[eff] || 0, sf = pk(cfg, team, "sf");
+      const cardc = deck === 2 && cardc0 < 0 && sf ? -r5(-cardc0 * (1 - .04 * sf)) : cardc0;  // Safety: incident cards cost less
       const sust = audt === 2 ? 1 : 0, audi = audt === 1 ? 1 : 0;
       let slip = -1;
-      if (S.cash[team] < 0 && !sust) {
+      if (S.cash[team] < 0 && !sust && !((A * 37 + team * 11) % 100 < 8 * pk(cfg, team, "su"))) {  // Sustain: sometimes a rung holds even in the red
         outer: for (const k of [1, 2, 3]) for (let s = 0; s < 40; s++) if (st[s] === team * 10 + k) { slip = s; break outer; }
       }
       let sustn = 0, lostv = slip >= 0 ? UPG[slip] : 0;
@@ -3820,7 +3824,7 @@ var qrcode = function() {
         spot = pre.spot;
         if (st[spot] % 10 === 4) { spotPass = 1; spotReward = SPOT_PASS; } else spotCard = spotCardFor(S.h, A);
       }
-      const mid = S.cash[team] + fucash + pay * (passd + passc) - rent - waste + cardc + spotReward;
+      const mid = S.cash[team] + fucash + (pay + 10 * pk(cfg, team, "pe")) * (passd + passc) - rent - waste + cardc + spotReward;  // People: a bigger payday
       const canbuy = (OWNABLE(DT) && owner === 0) ? 1 : 0, OPS = optPools(cfg);
       const price = canbuy ? PRICE[dest] : 0;
       const lapOk = !full || S.lapped[team] || passd || passc ? 1 : 0;
@@ -3956,7 +3960,7 @@ var qrcode = function() {
         let assets = 0;
         for (let s = 0; s < 40; s++) if (Math.floor(S.st[s] / 10) === t) assets += PRICE[s] + (S.st[s] % 10) * UPG[s];
         let pend = 0;
-        for (const a of S.audits) if (a.team === t && a.due > S.tt[t]) pend -= fuCost(a);
+        for (const a of S.audits) if (a.team === t && a.due > S.tt[t]) pend -= fuPk(cfg, t, a);
         out.push(S.cash[t] + assets + pend);
       }
       return out;
@@ -3968,13 +3972,13 @@ var qrcode = function() {
 
     function applyRound(S, cfg, qr) {
       const delta = {};
-      for (let t = 1; t <= cfg.teams; t++) { const r = qr.teams && qr.teams[t]; if (!r) continue; delta[t] = quizSum(r); S.cash[t] += delta[t]; }
+      for (let t = 1; t <= cfg.teams; t++) { const r = qr.teams && qr.teams[t]; if (!r) continue; delta[t] = quizSum(r); if (delta[t] > 0 && pk(cfg, t, "da")) delta[t] += r5(delta[t] * .1 * pk(cfg, t, "da")); S.cash[t] += delta[t]; }
       S.qlog.push({ rnd: qr.rnd, afterA: S.A, teams: qr.teams, delta });
       return delta;
     }
     function applyLightning(S, cfg, lr) {  // a lightning round: only ±LIGHT counts, so a saved game can't be nudged
       const delta = {};
-      for (let t = 1; t <= cfg.teams; t++) { const v = lr.d && lr.d[t]; delta[t] = v === LIGHT || v === -LIGHT ? v : 0; S.cash[t] += delta[t]; }
+      for (let t = 1; t <= cfg.teams; t++) { const v = lr.d && lr.d[t]; delta[t] = v === LIGHT ? LIGHT + r5(LIGHT * .1 * pk(cfg, t, "da")) : v === -LIGHT ? -LIGHT : 0; S.cash[t] += delta[t]; }  // Data: right answers pay a bit more
       (S.llog = S.llog || []).push({ afterA: S.A, rnd: S.rnd, q: lr.q || "", by: lr.by || 0, delta });
       return delta;
     }
@@ -9689,6 +9693,71 @@ window.__ci = { showSetupAgain: () => showSetup(true, true), showResults, showSt
 .me-set .me-av svg { width: 100%; height: 100%; }
 .me-file { cursor: pointer; }
 .me-text { width: 100%; margin-top: 8px; font: 13px/1.3 ui-monospace, monospace; border-radius: 10px; padding: 8px; }
+/* patch notes */
+.pn-v-sec { padding: 4px 0 14px; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 12px; }
+.pn-v-sec h3 { margin: 6px 0 6px; } .pn-v-sec h3 small { font-weight: 600; opacity: .6; margin-left: 6px; font-size: .75em; }
+.pn-sum { margin: 0 0 8px; } .pn-h { margin: 10px 0 4px; font-size: 14px; color: #B4F03C; } .pn-list { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.pn-v-sec.old { opacity: .8; } .pn-v { opacity: .6; font-weight: 600; }
+/* career */
+.car { grid-template-rows: auto minmax(0, 1fr); }
+.cc, .cc * { box-sizing: border-box; }
+.car-body { overflow-y: auto; padding: 4px 16px 28px; -webkit-overflow-scrolling: touch; display: grid; gap: 16px; align-content: start; max-width: 980px; width: 100%; margin: 0 auto; }
+.car-me { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; background: rgba(0,0,0,.22); border-radius: 20px; padding: 12px; }
+.car-av { width: 96px; height: 116px; border-radius: 16px; background: radial-gradient(closest-side, rgba(180,240,60,.3), rgba(180,240,60,0)); overflow: hidden; }
+.car-av.sm { width: 74px; height: 90px; }
+.car-av svg { width: 100%; height: 100%; }
+.car-who { display: grid; gap: 6px; } .car-who > b { font: 800 22px/1.1 var(--display, sans-serif); }
+.car-belt { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font: 800 13px/1 var(--body, sans-serif); padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.1); }
+.car-belt::before { content: ""; width: 18px; height: 8px; border-radius: 2px; background: var(--b); border: 2px solid #fff; }
+.car-kpis { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 700 14px/1.2 var(--body, sans-serif); color: rgba(255,255,255,.85); }
+.car-sp { color: #B4F03C; }
+.car-stats { background: rgba(0,0,0,.22); border-radius: 20px; padding: 12px 14px; display: grid; gap: 10px; }
+.car-stats h3, .car-beltsec h3, .car-brief h3 { margin: 0; font: 800 17px/1.2 var(--display, sans-serif); display: flex; align-items: center; gap: 8px; }
+.car-stat { display: grid; gap: 2px; } .car-stat small { color: rgba(255,255,255,.65); font-size: 13px; line-height: 1.3; }
+.car-stat-top { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.pips { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; } .pips i { height: 10px; border-radius: 3px; background: rgba(255,255,255,.14); } .pips i.on { background: #B4F03C; }
+.car-plus { width: 40px; height: 40px; border-radius: 12px; border: 0; background: #B4F03C; color: #141B3A; font: 800 22px/1 sans-serif; cursor: pointer; }
+.car-plus:disabled { background: rgba(255,255,255,.1); color: rgba(255,255,255,.35); cursor: default; }
+.bdot { width: 22px; height: 10px; border-radius: 3px; background: var(--b); border: 2px solid #fff; flex: none; }
+.car-beltsec { display: grid; gap: 8px; } .car-beltsec.locked { opacity: .55; }
+.car-prog, .car-lock { margin: 0; font-size: 14px; color: rgba(255,255,255,.7); }
+.car-ms { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.car-m { position: relative; text-align: left; display: grid; gap: 4px; align-content: start; padding: 12px; min-height: 112px; border-radius: 16px; border: 2px solid rgba(255,255,255,.14); background: #222B57; color: #fff; cursor: pointer; font: inherit; }
+.car-m b { font: 800 16px/1.15 var(--display, sans-serif); } .car-mb { font-size: 12.5px; color: rgba(255,255,255,.7); }
+.car-mn { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); font: 800 13px/1 sans-serif; }
+.car-st { font-size: 18px; letter-spacing: 2px; margin-top: auto; } .car-st b { color: #FFD23F; font-weight: 400; } .car-st i { font-style: normal; color: rgba(255,255,255,.3); }
+.car-m.done { border-color: rgba(180,240,60,.6); } .car-m.lock { opacity: .5; cursor: default; } .car-lk { position: absolute; right: 10px; top: 10px; }
+.car-m.exam { background: linear-gradient(160deg, #2E3A73, #3B2A5E); }
+.car-req { font-size: 12px; color: #FFD23F; }
+.car-note { margin: 0; font-size: 14px; color: rgba(255,255,255,.7); line-height: 1.4; }
+.car-brief-top { display: flex; gap: 14px; align-items: center; } .car-brief-top h2 { margin: 6px 0 0; font: 800 26px/1.1 var(--display, sans-serif); }
+.car-story { margin: 0; font-size: 16px; line-height: 1.45; }
+.car-facts { display: flex; flex-wrap: wrap; gap: 8px; } .car-facts span { background: rgba(255,255,255,.1); border-radius: 999px; padding: 6px 10px; font: 700 13px/1 var(--body, sans-serif); }
+.car-goals { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.car-goals li { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 8px; background: rgba(0,0,0,.22); border-radius: 12px; padding: 10px 12px; font-weight: 600; }
+.car-goals li em { font-style: normal; font-size: 12px; color: #FFD23F; margin-left: 4px; }
+.car-goals .gi { font-size: 20px; color: rgba(255,255,255,.5); text-align: center; } .car-goals li.got .gi { color: #FFD23F; } .car-goals li.got { background: rgba(180,240,60,.12); }
+.car-cta { display: flex; gap: 10px; flex-wrap: wrap; } .car-cta .cc-btn { flex: 1 1 180px; }
+.car-exam { display: grid; gap: 10px; } .car-part { display: grid; gap: 6px; background: rgba(0,0,0,.22); border-radius: 14px; padding: 12px; } .car-part.ok { outline: 2px solid rgba(180,240,60,.6); }
+.car-part span { color: rgba(255,255,255,.75); font-size: 14px; }
+.car-quiz h2 { margin: 0; font: 800 24px/1.2 var(--display, sans-serif); }
+.car-opts { display: grid; gap: 10px; } .car-opts button { text-align: left; min-height: 52px; padding: 12px 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,.18); background: #222B57; color: #fff; font: 600 16px/1.3 inherit; cursor: pointer; }
+.car-opts button.r { border-color: #B4F03C; background: rgba(180,240,60,.18); } .car-opts button.w { border-color: #FF6B6B; background: rgba(255,107,107,.16); }
+.car-why { margin: 0; line-height: 1.45; }
+.car-intro { background: rgba(10, 14, 35, .82); display: grid; place-items: center; padding: 16px; }
+.car-card { width: min(100%, 520px); background: #1B2247; border: 2px solid rgba(255,255,255,.14); border-radius: 22px; padding: 20px; display: grid; gap: 12px; }
+.car-card h2 { margin: 0; font: 800 26px/1.1 var(--display, sans-serif); } .car-card p { margin: 0; }
+@media (max-width: 600px) { .car-pill span { display: none; } }
+.car-stats summary { list-style: none; cursor: pointer; } .car-stats summary::-webkit-details-marker { display: none; } .car-stats summary h3::after { content: "▾"; margin-left: auto; opacity: .6; } .car-stats[open] summary h3::after { content: "▴"; }
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) { #home .hm-notes { display: none; } }  /* the app's menu: Career takes the noticeboard's place on a phone */
+.car-pill { background: #FFD23F !important; color: #141B3A !important; font-weight: 800; white-space: nowrap; }
+.car-pill.float { position: fixed; z-index: 60; left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(10px, env(safe-area-inset-bottom, 0px)); min-height: 40px; padding: 0 14px; border-radius: 999px; border: 0; }
+body.at-home .car-pill { display: none; }
+.car-res { display: grid; gap: 10px; } .car-res-top { display: flex; gap: 12px; align-items: center; }
+.car-res-stars span { font-size: 30px; color: rgba(255,255,255,.3); margin-right: 2px; } .car-res-stars span.on { color: #FFD23F; }
+.car-res .car-goals li { background: rgba(0,0,0,.12); }
+.car-gain { margin: 0; font-weight: 700; }
+.car-res.no .d-team { color: #FFB4B4; }
 </style>
 <script>/* The CI Game app: characters. Flat colour, thick outlines, big heads: somewhere between South Park and Bob's Burgers.
    charSvg(look, { mood, crop }) draws one as an SVG string. Everything is built from a few shapes on a 200 x 320 box. */
@@ -9870,6 +9939,8 @@ const CH = (() => {
     // torso
     const torso = `M${100 - hw + 12},160 Q${100 - hw},162 ${100 - hw},178 L${100 - hw + 4},252 Q100,256 ${100 + hw - 4},252 L${100 + hw},178 Q${100 + hw},162 ${100 + hw - 12},160 Z`;
     o += `<path d="${torso}" fill="${tc}" ${s}/>` + top.draw(hw, tc, s, L);
+    if (L.belt) { const bc = L.belt, bk = mix(bc, -.18);  // the belt you've earned in career mode, tied at the front
+      o += `<rect x="${100 - hw + 3}" y="236" width="${hw * 2 - 6}" height="11" rx="2" fill="${bc}" ${st(2.6)}/><path d="M95,248 L88,268 L95,269 L100,250 Z M105,248 L112,268 L105,269 L100,250 Z" fill="${bk}" ${st(2.4)}/><rect x="93" y="233" width="14" height="17" rx="4" fill="${bc}" ${st(2.6)}/>`; }
     return o;
   }
   const TOPS = {
@@ -9941,6 +10012,7 @@ const CH = (() => {
   let ME = load();
   window.appName = () => ME && ME.name ? ME.name : "";
   window.appMe = () => ME;
+  const myLook = () => Object.assign({}, ME ? ME.look : CH.DEFAULT, { belt: typeof window.appBelt === "function" ? window.appBelt() : null });  // your look, with the belt you've earned
   const e$ = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   /* ---------- the creator ---------- */
@@ -9970,7 +10042,7 @@ const CH = (() => {
   function draw(keepScroll) {
     const el = document.getElementById("cc"); if (!el || !CC) return;
     const tab = TABS.find(t => t[0] === CC.tab) || TABS[0], body = el.querySelector(".cc-body"), y = body ? body.scrollTop : 0;
-    el.querySelector(".cc-pv").innerHTML = CH.svg(CC.look, { mood: MOODS[CC.mood % MOODS.length] });
+    el.querySelector(".cc-pv").innerHTML = CH.svg(Object.assign({}, CC.look, { belt: typeof window.appBelt === "function" ? window.appBelt() : null }), { mood: MOODS[CC.mood % MOODS.length] });
     el.querySelector(".cc-tabs").innerHTML = TABS.map(([k, l]) => `<button data-cctab="${k}" class="${k === tab[0] ? "on" : ""}" aria-pressed="${k === tab[0]}">${l}</button>`).join("");
     el.querySelector(".cc-body").innerHTML = tab[2].map(s => sectionHtml(CC.look, s)).join("");
     if (keepScroll) el.querySelector(".cc-body").scrollTop = y;
@@ -10014,9 +10086,11 @@ const CH = (() => {
     let c = home.querySelector(".me-stand"); if (c) c.remove();
     const h = new Date().getHours(), lines = HELLO.filter((f, i) => i !== 1 || h < 12);
     c = document.createElement("button"); c.className = "me-stand"; c.setAttribute("aria-label", `${ME.name}: change your character`);
-    c.innerHTML = `<span class="me-say">${e$(lines[Math.floor(Math.random() * lines.length)](ME.name))}</span>${CH.svg(ME.look, { mood: "happy" })}<span class="me-tag">${e$(ME.name)}</span>`;
+    c.innerHTML = `<span class="me-say">${e$(lines[Math.floor(Math.random() * lines.length)](ME.name))}</span>${CH.svg(myLook(), { mood: "happy" })}<span class="me-tag">${e$(ME.name)}</span>`;
     c.addEventListener("click", ev => { ev.stopPropagation(); openCreator(false); });
     home.appendChild(c);
+    const foot = home.querySelector(".hm-foot");
+    if (foot && !foot.querySelector(".pn-link")) foot.insertAdjacentHTML("afterbegin", `<button class="hm-news pn-link" data-act="patch-notes">📋 Patch notes <span class="pn-v">v${PATCH[0].v}</span></button>`);
   }
   const _showHome = window.showHome;
   if (typeof _showHome === "function") window.showHome = function () { const r = _showHome.apply(this, arguments); try { cameo(); } catch (e) {} return r; };
@@ -10038,7 +10112,7 @@ const CH = (() => {
     return "";
   }
   function meSection() {
-    return `<section class="me-set"><h3>You</h3><div class="me-row"><div class="me-av">${ME ? CH.svg(ME.look, { crop: "head" }) : ""}</div><div><b>${e$(ME ? ME.name : "No character yet")}</b><div class="chips"><button class="chip" data-act="me-edit">✏️ Change your character</button></div></div></div>
+    return `<section class="me-set"><h3>You</h3><div class="me-row"><div class="me-av">${ME ? CH.svg(myLook(), { crop: "head" }) : ""}</div><div><b>${e$(ME ? ME.name : "No character yet")}</b><div class="chips"><button class="chip" data-act="me-edit">✏️ Change your character</button></div></div></div>
       <div class="field"><span class="lab">Back up your character, progress and settings, then restore them on a new phone or after clearing your browser.</span>
       <div class="chips"><button class="chip" data-act="me-backup">💾 Back up</button><button class="chip" data-act="me-copy">📋 Copy as text</button><label class="chip me-file">📂 Restore from file<input type="file" id="me-file" accept=".txt,.json,text/plain,application/json" hidden></label><button class="chip" data-act="me-paste">📥 Paste to restore</button></div>
       <div id="me-msg" class="note" hidden></div><textarea id="me-text" class="me-text" rows="3" placeholder="Paste your backup text here" hidden></textarea></div></section>`;
@@ -10055,9 +10129,316 @@ const CH = (() => {
       if (restore(ta.value)) { msg("Restored. Reloading…"); setTimeout(() => location.reload(), 700); } else msg("That doesn't look like a CI Game backup."); } });
   document.addEventListener("change", ev => { if (ev.target && ev.target.id === "me-file" && ev.target.files[0]) { const r = new FileReader(); r.onload = () => { if (restore(r.result)) { msg("Restored. Reloading…"); setTimeout(() => location.reload(), 700); } else msg("That file isn't a CI Game backup."); }; r.readAsText(ev.target.files[0]); } });
 
+  /* ---------- patch notes: what changed in each update, biggest first ---------- */
+  const PATCH = [
+    { v: "0.3", date: "3 December 2026", title: "Career mode",
+      sum: "Career mode is here: four belts from White to Black, each with four missions and a belt exam. Stars earn coins and skill points, and skills give you a small edge in your games.",
+      major: ["New: Career mode, with White, Yellow, Green and Black belts, 16 missions and 4 belt exams.", "New: every mission has three goals. The first passes it; the other two are extra stars you can go back for.",
+        "New: belt exams in two parts, a 10-question quiz (8 to pass) and a mission you have to win.", "New: six skills (Root Cause, Data, Flow, Safety, People, Sustain). Spend skill points on them for small edges in play."],
+      minor: ["New: coins, earned from stars and belts. They're saved for the shop, which is coming next.", "New: your character wears your belt on the main menu, in Career and on your results.",
+        "New: Career sits at the top of the main menu, with your belt, your stars and what's next.", "New: a 🎯 Goals button during missions shows how you're doing against each goal.",
+        "New: mission results show which goals you hit, what you earned, and a button for the next mission."],
+      small: ["New: these patch notes, from the link at the bottom of the main menu.", "Change: Play again on a mission's results replays that mission.", "Change: from Yellow Belt on, you need to have spent some skill points before the exam opens.",
+        "Change: on phones, the noticeboard (Running a session, Your record) is off the main menu to make room for Career. Your record still shows on your results.", "Fix: Quick play's \"who goes first\" now says \"You go first\" when it's you, whatever your username."] },
+    { v: "0.2", date: "3 December 2026", title: "Your character",
+      sum: "Make your own character and pick a username. They stand on the main menu, and your username replaces \"You\" in your games.",
+      major: ["New: character creator, with face, hair, clothes and extras.", "New: usernames."],
+      minor: ["New: your character stands on the main menu and says hello. Tap them to change your look.", "New: your username is used in Quick play.", "New: back up and restore your character, progress and settings from Settings."],
+      small: ["New: tap the big preview in the creator to change the expression.", "New: a Randomise button."] },
+    { v: "0.1", date: "3 December 2026", title: "The app",
+      sum: "The CI Game as a phone app: it installs to your home screen, works offline and updates when you open it with signal.",
+      major: ["New: installs to your home screen with its own icon.", "New: works offline once it's been opened."],
+      minor: ["New: the CI, HSEQ and Leadership Behaviours boards, with no company content."],
+      small: ["Change: opens straight to the newest version when you have signal."] }];
+  function showPatchNotes() {
+    const list = (t, xs) => xs.length ? `<h4 class="pn-h">${t}</h4><ul class="pn-list">${xs.map(x => `<li>${e$(x)}</li>`).join("")}</ul>` : "";
+    openOv(sheetHead("What's changed", "📋 Patch notes") + `<div class="sheet-body pn">${PATCH.map((p, i) => `<section class="pn-v-sec ${i ? "old" : ""}"><h3>v${p.v} · ${e$(p.title)} <small>${e$(p.date)}</small></h3><p class="pn-sum">${e$(p.sum)}</p>
+      ${list("Major", p.major)}${list("Minor", p.minor)}${list("Small", p.small)}</section>`).join("")}</div><div class="sheet-foot"><button class="primary" data-act="close" data-focus>Done</button></div>`);
+  }
+  window.showPatchNotes = showPatchNotes;
+  if (typeof SET_ACTS === "object") SET_ACTS["patch-notes"] = () => showPatchNotes();
+
   /* ---------- first run ---------- */
   const firstRun = () => { if (!ME) openCreator(true); else cameo(); };
   if (document.readyState === "complete") setTimeout(firstRun, 400); else addEventListener("load", () => setTimeout(firstRun, 400));
+})();
+
+</script>
+<script>/* The CI Game app: career mode. Four belts, White to Black. Each belt has four missions and an exam (a quiz and a mission).
+   Missions are short games against the computer with goals: the first goal passes the mission, the other two are extra stars.
+   Stars earn coins and stat points; stat points go into six skills, and each skill gives a small edge in your games. */
+(() => {
+  const KEY = "ci-app-career-v1";
+  const fresh = () => ({ v: 1, belt: 0, m: {}, quiz: {}, sp: 0, st: { rc: 0, da: 0, fl: 0, sf: 0, pe: 0, su: 0 }, coins: 0, claimed: {} });
+  let K = fresh();
+  try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); if (j && j.v === 1) K = Object.assign(fresh(), j, { st: Object.assign(fresh().st, j.st || {}) }); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(K)); } catch (e) {} };
+  const e$ = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtC = n => Number(n).toLocaleString("en-GB");
+
+  /* ---------- the six skills ---------- */
+  const STATS = [
+    ["rc", "Root Cause", "When the auditor comes back to a fix that didn't get to the cause, the bill is 4% lower per point."],
+    ["da", "Data", "Right answers in lightning and quiz rounds pay 10% more per point."],
+    ["fl", "Flow", "Wastes cost 4% less per point."],
+    ["sf", "Safety", "Incident cards cost 4% less per point."],
+    ["pe", "People", "£10 more every Month End, per point."],
+    ["su", "Sustain", "Each point is an 8% chance that an improvement holds when you go into the red."]];
+  const spent = () => Object.values(K.st).reduce((a, b) => a + b, 0);
+
+  /* ---------- goals ---------- */
+  const G_ = {
+    win: () => "Win", place: n => n === 1 ? "Win" : `Finish in the top ${n}`, own: n => `Own ${n} squares or more`, cause: n => n === 1 ? "Get a fix to the cause" : `Get ${n} fixes to the cause`,
+    noworse: () => "No fixes that made it worse", nofail: () => "Every fix works, at least partly", rungs: n => `Hold ${n} improvement rungs at the end`, top: n => n === 1 ? "Get a process to the top rung" : `Get ${n} processes to the top rung`,
+    climbed: n => `Climb ${n} rungs`, noslip: () => "Nothing slips", pts: n => `Decisions score ${n} or more`, margin: n => `Win by £${fmtC(n)} or more`, beat: k => `Finish ahead of ${STYLES[k] ? STYLES[k].name : k}` };
+  const goalText = g => G_[g[0]](g[1]);
+  function goalMet(g, me, all, cfg) {
+    const [k, n] = g;
+    if (k === "win") return me.rank === 1; if (k === "place") return me.rank <= n; if (k === "own") return me.owned >= n; if (k === "cause") return me.Cc >= n;
+    if (k === "noworse") return me.W === 0; if (k === "nofail") return me.W + me.A === 0; if (k === "rungs") return me.rungs >= n; if (k === "top") return me.top >= n;
+    if (k === "climbed") return me.climbed >= n; if (k === "noslip") return me.slipped === 0; if (k === "pts") return (me.pts || 0) >= n;
+    if (k === "margin") { const second = all.filter(s => s.t !== me.t).sort((a, b) => b.nw - a.nw)[0]; return me.rank === 1 && (!second || me.nw - second.nw >= n); }
+    if (k === "beat") { const t = Object.entries(cfg.styles || {}).find(([, s]) => s === n); const bot = t && all.find(s => s.t === +t[0]); return !!bot && me.rank < bot.rank; }
+    return false;
+  }
+
+  /* ---------- the belts ---------- */
+  const M = (id, title, story, theme, rounds, vs, level, goals) => ({ id, title, story, theme, rounds, vs, level, goals });
+  const BELTS = [
+    { id: "white", name: "White Belt", col: "#F4F4F4", tag: "Learning to see", coins: 150, examCoins: 500, need: 0, packs: ["lean"],
+      missions: [
+        M("w1", "First day on site", "New job, new site. Get to know the board and buy into a few processes. Careful Cal's been here years: show him how it's done.", "ci", 6, ["careful"], "easy", [["own", 3], ["win"], ["cause", 1]]),
+        M("w2", "Spot the waste", "Quick-fix Quinn patches everything with tape and hope. Beat him by fixing things properly.", "ci", 6, ["quick"], "easy", [["beat", "quick"], ["nofail"], ["margin", 250]]),
+        M("w3", "Root cause, not quick fix", "Two teams, two habits: Quinn's quick fixes and Cal's middle road. Dig for the cause.", "ci", 8, ["quick", "careful"], "easy", [["place", 2], ["cause", 2], ["win"]]),
+        M("w4", "Make it stick", "Improvements are easy. Keeping them is the job. Proper Priya and Spender Sam are both after the same squares.", "ci", 8, ["proper", "spender"], "easy", [["rungs", 5], ["noslip"], ["win"]])],
+      exam: M("wx", "White Belt exam", "Beat Proper Priya and Careful Cal on Normal to earn your White Belt.", "ci", 8, ["proper", "careful"], "normal", [["win"], ["noworse"], ["pts", 18]]) },
+    { id: "yellow", name: "Yellow Belt", col: "#F2C94C", tag: "Measure and analyse", coins: 200, examCoins: 1000, need: 4, packs: ["lean", "safety"],
+      missions: [
+        M("y1", "Ask why five times", "Quinn's back, and he's brought Spender Sam. One patches, one throws money at it. You ask why.", "ci", 8, ["quick", "spender"], "normal", [["beat", "quick"], ["cause", 2], ["win"]]),
+        M("y2", "Catch it early", "On the HSEQ board, the best decisions win. Every good catch counts.", "hs", 8, ["proper", "quick"], "normal", [["pts", 14], ["nofail"], ["win"]]),
+        M("y3", "Flow", "Build a run of processes and keep the work moving.", "ci", 8, ["spender", "careful"], "normal", [["own", 4], ["win"], ["margin", 300]]),
+        M("y4", "Audit season", "The auditors are everywhere this month. Get your fixes right first time.", "hs", 8, ["careful", "proper"], "normal", [["beat", "careful"], ["cause", 2], ["win"]])],
+      exam: M("yx", "Yellow Belt exam", "Ten rounds on the HSEQ board against Priya and Sam. Best decisions win.", "hs", 10, ["proper", "spender"], "normal", [["win"], ["pts", 20], ["nofail"]]) },
+    { id: "green", name: "Green Belt", col: "#2D9C6B", tag: "Lead the improvement", coins: 300, examCoins: 1500, need: 10, packs: ["solving", "leadership", "lean"],
+      missions: [
+        M("g1", "Lead from the front", "Your first leadership board. Show the team what good looks like.", "lead", 8, ["proper", "quick"], "normal", [["place", 2], ["win"], ["climbed", 8]]),
+        M("g2", "The big audit", "Hard mode. Priya and Cal don't make many mistakes.", "ci", 10, ["proper", "careful"], "hard", [["place", 2], ["cause", 2], ["win"]]),
+        M("g3", "Stop the job", "Hard mode on the HSEQ board. Decisions win it.", "hs", 10, ["spender", "proper"], "hard", [["pts", 18], ["nofail"], ["win"]]),
+        M("g4", "Keep it going", "Hold your gains against two careful operators.", "lead", 10, ["careful", "proper"], "hard", [["rungs", 7], ["noslip"], ["win"]])],
+      exam: M("gx", "Green Belt exam", "Ten hard rounds against Priya and Sam. Win it.", "ci", 10, ["proper", "spender"], "hard", [["win"], ["cause", 2], ["noworse"]]) },
+    { id: "black", name: "Black Belt", col: "#1E1E24", tag: "Master the system", coins: 400, examCoins: 3000, need: 18, packs: ["lean", "solving", "safety", "leadership"],
+      missions: [
+        M("b1", "Map the value stream", "Twelve rounds. Get your best processes all the way up.", "ci", 12, ["proper", "spender"], "hard", [["place", 2], ["top", 2], ["win"]]),
+        M("b2", "Zero harm", "Twelve rounds on HSEQ against the best decision-makers.", "hs", 12, ["proper", "careful"], "hard", [["pts", 22], ["nofail"], ["win"]]),
+        M("b3", "Culture change", "Leadership that lasts: hold a lot of improvement for a long time.", "lead", 12, ["proper", "spender"], "hard", [["rungs", 8], ["cause", 3], ["win"]]),
+        M("b4", "The board want answers", "Three computer teams. Twelve rounds. Top two at least.", "ci", 12, ["proper", "quick", "spender"], "hard", [["place", 2], ["beat", "proper"], ["win"]])],
+      exam: M("bx", "Black Belt exam", "Fourteen rounds against Priya, Sam and Cal on Hard. Win it and you're a Black Belt.", "ci", 14, ["proper", "spender", "careful"], "hard", [["win"], ["pts", 26], ["noslip"]]) }];
+  const ALL = BELTS.flatMap((b, bi) => [...b.missions.map((m, i) => Object.assign(m, { bi, i })), Object.assign(b.exam, { bi, i: 4, exam: true })]);
+  const byId = id => ALL.find(m => m.id === id);
+  const BOARD = { ci: "CI board", hs: "HSEQ", lead: "Leadership" }, LEVEL = { easy: "Easy", normal: "Normal", hard: "Hard" };
+  const stars = id => (K.m[id] && K.m[id].stars) || 0;
+  const passed = id => stars(id) > 0;
+  const unlocked = m => { if (m.bi > K.belt) return false; if (m.exam) return m.bi === K.belt ? BELTS[m.bi].missions.every(x => passed(x.id)) && spent() >= BELTS[m.bi].need : true; return m.i === 0 || passed(BELTS[m.bi].missions[m.i - 1].id); };
+  const beltName = () => K.belt ? BELTS[K.belt - 1].name : "No belt yet";
+  window.appBelt = () => K.belt ? BELTS[K.belt - 1].col : null;
+  window.appCareer = () => K;
+  const totalStars = () => ALL.reduce((a, m) => a + stars(m.id), 0);
+  const nextUp = () => ALL.find(m => unlocked(m) && !passed(m.id)) || null;
+
+  /* ---------- the career screen ---------- */
+  let VIEW = { k: "map" }, QZ = null;
+  function open(view) {
+    VIEW = view || { k: "map" };
+    let el = document.getElementById("car"); if (!el) { el = document.createElement("div"); el.id = "car"; el.className = "cc car"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Career"); document.body.appendChild(el); }
+    draw();
+  }
+  function close() { const el = document.getElementById("car"); if (el) el.remove(); QZ = null; if (typeof HOME !== "undefined" && HOME.on) { try { hmMenuRefresh(); } catch (e) {} } }
+  const me = () => (typeof appMe === "function" && appMe()) || null;
+  const look = () => Object.assign({}, me() ? me().look : CH.DEFAULT, { belt: appBelt() });
+  function draw() {
+    const el = document.getElementById("car"); if (!el) return;
+    const p = me(), name = p ? p.name : "You";
+    const head = `<header class="cc-top"><h2>${VIEW.k === "map" ? "Career" : VIEW.k === "quiz" ? "Belt exam: quiz" : "Mission"}</h2><button class="cc-x" data-car="${VIEW.k === "map" ? "close" : "map"}" aria-label="${VIEW.k === "map" ? "Close" : "Back"}">${VIEW.k === "map" ? "✕" : "←"}</button></header>`;
+    let body = "";
+    if (VIEW.k === "map") {
+      body = `<div class="car-body">
+        <section class="car-me"><div class="car-av">${CH.svg(look(), { crop: "bust", mood: "happy" })}</div><div class="car-who"><b>${e$(name)}</b><span class="car-belt" style="--b:${appBelt() || "transparent"}">${e$(beltName())}</span>
+          <div class="car-kpis"><span>🪙 ${fmtC(K.coins)}</span><span>⭐ ${totalStars()}/${ALL.length * 3}</span><span>${K.sp ? `<b class="car-sp">${K.sp} point${K.sp === 1 ? "" : "s"} to spend</b>` : "No points to spend"}</span></div></div></section>
+        ${BELTS.map((b, bi) => beltHtml(b, bi)).join("")}
+        <details class="car-stats" ${K.sp ? "open" : ""}><summary><h3>Skills${K.sp ? ` · ${K.sp} point${K.sp === 1 ? "" : "s"} to spend` : ` · ${spent()} spent`}</h3></summary>${STATS.map(([k, n, d]) => `<div class="car-stat"><div class="car-stat-top"><b>${n}</b><span class="pips">${Array.from({ length: 10 }, (_, i) => `<i class="${i < K.st[k] ? "on" : ""}"></i>`).join("")}</span>
+          <button class="car-plus" data-car="plus" data-k="${k}" ${K.sp > 0 && K.st[k] < 10 ? "" : "disabled"} aria-label="Add a point to ${n}">+</button></div><small>${e$(d)}</small></div>`).join("")}</details>
+        <p class="car-note">Stars earn coins and skill points. Your first goal in each mission passes it; the other two are extra stars, and you can go back for them any time. Coins will be for the shop, coming next.</p></div>`;
+    } else if (VIEW.k === "mission") body = briefHtml(byId(VIEW.id));
+    else if (VIEW.k === "quiz") body = quizHtml();
+    el.innerHTML = head + body;
+  }
+  function beltHtml(b, bi) {
+    const locked = bi > K.belt, earned = bi < K.belt, ms = b.missions, done = ms.filter(m => passed(m.id)).length;
+    if (locked && bi > K.belt + 1) return `<section class="car-beltsec locked"><h3><span class="bdot" style="--b:${b.col}"></span>${b.name}: ${b.tag}</h3><p class="car-lock">🔒 Earn the ${BELTS[bi - 1].name} first.</p></section>`;
+    const ex = b.exam, exUnl = unlocked(ex), qOk = !!K.quiz[b.id];
+    return `<section class="car-beltsec ${locked ? "locked" : ""} ${earned ? "earned" : ""}"><h3><span class="bdot" style="--b:${b.col}"></span>${b.name}: ${b.tag}${earned ? " ✓" : ""}</h3>
+      ${locked ? `<p class="car-lock">🔒 Earn the ${BELTS[bi - 1].name} to start these.</p>` : `<p class="car-prog">${done}/4 missions passed · ${[...ms, ex].reduce((a, m) => a + stars(m.id), 0)}/15 stars</p>`}
+      <div class="car-ms">${ms.map((m, i) => { const u = !locked && unlocked(m), s = stars(m.id);
+        return `<button class="car-m ${u ? "" : "lock"} ${s ? "done" : ""}" data-car="mission" data-id="${m.id}" ${u ? "" : "disabled"}><span class="car-mn">${i + 1}</span><b>${e$(m.title)}</b><span class="car-mb">${BOARD[m.theme]} · ${LEVEL[m.level]}</span><span class="car-st"><b>${"★".repeat(s)}</b><i>${"☆".repeat(3 - s)}</i></span>${u ? "" : '<span class="car-lk">🔒</span>'}</button>`; }).join("")}
+        <button class="car-m exam ${exUnl && !locked ? "" : "lock"} ${passed(ex.id) && qOk ? "done" : ""}" data-car="mission" data-id="${ex.id}" ${exUnl && !locked ? "" : "disabled"}><span class="car-mn">🥋</span><b>Belt exam</b><span class="car-mb">Quiz ${qOk ? "✓" : "8/10 to pass"} · Mission ${passed(ex.id) ? "✓" : "to win"}</span><span class="car-st"><b>${"★".repeat(stars(ex.id))}</b><i>${"☆".repeat(3 - stars(ex.id))}</i></span>
+          ${exUnl || locked ? "" : `<span class="car-req">${ms.every(x => passed(x.id)) ? `Spend ${b.need} skill points first (${spent()} so far)` : "Pass all four missions first"}</span>`}</button></div></section>`;
+  }
+  function briefHtml(m) {
+    const b = BELTS[m.bi], s = stars(m.id), opp = m.vs.map(k => STYLES[k] ? STYLES[k].name : k).join(", ");
+    const qOk = !!K.quiz[b.id];
+    return `<div class="car-body car-brief"><div class="car-brief-top"><div class="car-av sm">${CH.svg(look(), { crop: "bust", mood: "smug" })}</div><div><span class="car-belt" style="--b:${b.col}">${b.name}${m.exam ? " exam" : ` · mission ${m.i + 1}`}</span><h2>${e$(m.title)}</h2></div></div>
+      <p class="car-story">${e$(m.story)}</p>
+      <div class="car-facts"><span>🎲 ${BOARD[m.theme]}</span><span>🔁 ${m.rounds} rounds</span><span>🤖 ${e$(opp)}</span><span>📶 ${LEVEL[m.level]}</span></div>
+      <h3>Goals</h3><ol class="car-goals">${m.goals.map((g, i) => `<li class="${i < s ? "got" : ""}"><span class="gi">${i < s ? "★" : "☆"}</span><span>${e$(goalText(g))}${i === 0 ? ' <em>to pass</em>' : ""}</span></li>`).join("")}</ol>
+      <p class="car-note">Each new star: 🪙 ${b.coins} and a skill point.${m.exam ? ` Pass the quiz and the mission to earn the ${b.name}: 🪙 ${fmtC(b.examCoins)} and 2 more skill points.` : ""}${spent() ? ` Your skills are on: ${STATS.filter(([k]) => K.st[k]).map(([k, n]) => `${n} ${K.st[k]}`).join(", ")}.` : ""}</p>
+      ${m.exam ? `<div class="car-exam"><div class="car-part ${qOk ? "ok" : ""}"><b>Part 1: Quiz</b><span>${qOk ? "Passed ✓" : "10 questions, 8 to pass. Unlimited tries."}</span>${qOk ? "" : `<button class="cc-btn" data-car="quiz">Take the quiz</button>`}</div>
+        <div class="car-part ${passed(m.id) ? "ok" : ""}"><b>Part 2: Mission</b><span>${passed(m.id) ? "Passed ✓" : "Win it."}</span><button class="cc-btn ${passed(m.id) ? "ghost" : ""}" data-car="play" data-id="${m.id}">${passed(m.id) ? "Play again" : "Play the mission"}</button></div></div>`
+        : `<div class="car-cta"><button class="cc-btn" data-car="play" data-id="${m.id}">${s ? "Play again" : "Play"}</button></div>`}</div>`;
+  }
+
+  /* ---------- the exam quiz ---------- */
+  function quizStart(b) {
+    const pool = []; b.packs.forEach(p => { const pk = C.quiz && C.quiz[p]; if (pk && pk.q) pool.push(...pk.q); });
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    QZ = { b, qs: pool.slice(0, 10).map(q => { const opts = q.slice(1, 5).filter(Boolean); for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; } return { text: q[0], right: q[1], opts, why: q[5] || "" }; }), i: 0, got: 0, ans: null };
+  }
+  function quizHtml() {
+    if (!QZ) return "";
+    if (QZ.i >= QZ.qs.length) { const pass = QZ.got >= 8;
+      return `<div class="car-body car-quiz"><h2>${QZ.got} out of 10</h2><p class="car-story">${pass ? `Passed. That's part 1 of the ${QZ.b.name} exam done.` : "Not quite: you need 8. Have another go whenever you're ready."}</p>
+        <div class="car-cta"><button class="cc-btn" data-car="mission" data-id="${QZ.b.exam.id}">Back to the exam</button>${pass ? "" : `<button class="cc-btn ghost" data-car="quiz">Try again</button>`}</div></div>`; }
+    const q = QZ.qs[QZ.i];
+    return `<div class="car-body car-quiz"><p class="car-prog">Question ${QZ.i + 1} of 10 · ${QZ.got} right so far</p><h2>${e$(q.text)}</h2>
+      <div class="car-opts">${q.opts.map((o, i) => `<button data-car="ans" data-i="${i}" ${QZ.ans !== null ? "disabled" : ""} class="${QZ.ans !== null ? (o === q.right ? "r" : i === QZ.ans ? "w" : "") : ""}">${e$(o)}</button>`).join("")}</div>
+      ${QZ.ans !== null ? `<p class="car-why"><b>${q.opts[QZ.ans] === q.right ? "Right." : "Not quite."}</b> ${e$(q.why)}</p><div class="car-cta"><button class="cc-btn" data-car="next">${QZ.i < 9 ? "Next question" : "See how you did"}</button></div>` : ""}</div>`;
+  }
+
+  /* ---------- starting a mission ---------- */
+  function seats(vs) {
+    const p = me(), ps = [{ name: p ? p.name : "You", style: "", col: 0, me: 1 }, ...vs.map((k, i) => ({ name: STYLES[k].name, style: k, col: i + 1 }))];
+    ps.forEach(x => { x.roll = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; x.tot = x.roll[0] + x.roll[1]; x.tb = Math.random(); });
+    const order = ps.slice().sort((a, b) => b.tot - a.tot || b.tb - a.tb), cpu = [], styles = {}; let meT = 1;
+    order.forEach((x, i) => { if (x.style) { cpu.push(i + 1); styles[i + 1] = x.style; } else meT = i + 1; });
+    return { meT, names: order.map(x => x.name), colours: order.map(x => x.col), pieces: order.map(x => x.col), cpu, styles, rolls: order.map(x => ({ name: x.name, me: x.me, roll: x.roll, tot: x.tot, tie: order.filter(q => q.tot === x.tot).length > 1 })) };
+  }
+  function play(id) {
+    const m = byId(id); if (!m || !unlocked(m)) return;
+    close(); const t = THEMES[m.theme] || THEMES.ci, s = seats(m.vs);
+    const go = () => { newGame(Object.assign(defaultCfg(), { theme: m.theme, mode: "classic", teams: 1 + m.vs.length, cpu: s.cpu, styles: s.styles, names: s.names, colours: s.colours, pieces: s.pieces, level: m.level,
+      pauses: false, timer: 0, auditor: false, finishBy: "", code: newCode(), fuWait: 1, rounds: m.rounds, dyk: t.dyk || "Lean & CI", quiz: "off", qpacks: (t.qpacks || ["lean"]).slice(),
+      campaign: { id: m.id }, perks: { [s.meT]: Object.assign({}, K.st) } }));
+      setTimeout(() => intro(m, s.rolls), 450); };
+    if (typeof HOME !== "undefined" && HOME.on) hideHome(go); else { closeOv(); go(); }
+  }
+  function intro(m, rolls) {
+    const b = BELTS[m.bi];
+    const el = document.createElement("div"); el.className = "cc car car-intro"; el.id = "car";
+    el.innerHTML = `<div class="car-card"><span class="car-belt" style="--b:${b.col}">${b.name}${m.exam ? " exam" : ` · mission ${m.i + 1}`}</span><h2>${e$(m.title)}</h2><p>${e$(m.story)}</p>
+      <ol class="car-goals">${m.goals.map((g, i) => `<li><span class="gi">${i < stars(m.id) ? "★" : "☆"}</span><span>${e$(goalText(g))}${i === 0 ? " <em>to pass</em>" : ""}</span></li>`).join("")}</ol>
+      <p class="car-note">${m.rounds} rounds · ${LEVEL[m.level]}. Check your goals any time from the 🎯 button.</p><button class="cc-btn" data-car="introgo">Let's go</button></div>`;
+    document.body.appendChild(el);
+    el.addEventListener("click", ev => { if (ev.target.closest('[data-car="introgo"]')) { el.remove(); pill(); if (rolls && typeof whoFirstPop === "function") whoFirstPop(rolls); } });
+  }
+  /* the goals pill during a mission */
+  function pill() {
+    let b = document.getElementById("car-pill"); if (b) b.remove();
+    if (!G.cfg || !G.cfg.campaign) return;
+    b = document.createElement("button"); b.id = "car-pill"; b.className = "btn car-pill"; b.innerHTML = "🎯<span> Goals</span>"; b.setAttribute("aria-label", "Mission goals");
+    b.addEventListener("click", ev => { ev.stopPropagation(); goalsNow(); });
+    const menu = document.getElementById("b-menu"); if (menu && menu.parentNode) menu.parentNode.insertBefore(b, menu); else { b.classList.add("float"); document.body.appendChild(b); }
+  }
+  function goalsNow() {
+    const m = byId(G.cfg.campaign.id); if (!m) return;
+    let st = []; try { st = stats(); } catch (e) {}
+    const mine = st.find(s => s.t === meTeam());
+    const el = document.createElement("div"); el.className = "cc car car-intro"; el.id = "car";
+    el.innerHTML = `<div class="car-card"><h2>${e$(m.title)}</h2><p class="car-note">So far, if the game ended now. Round ${Math.min(G.S.rnd || 1, G.cfg.rounds)} of ${G.cfg.rounds}.</p>
+      <ol class="car-goals">${m.goals.map((g, i) => { const ok = mine && goalMet(g, mine, st, G.cfg); return `<li class="${ok ? "got" : ""}"><span class="gi">${ok ? "✓" : "·"}</span><span>${e$(goalText(g))}${i === 0 ? " <em>to pass</em>" : ""}</span></li>`; }).join("")}</ol>
+      <button class="cc-btn" data-car="introgo">Back to the game</button></div>`;
+    document.body.appendChild(el);
+    el.addEventListener("click", ev => { if (ev.target.closest('[data-car="introgo"]') || ev.target === el) el.remove(); });
+  }
+
+  /* ---------- the result: stars, coins, skill points, a belt ---------- */
+  function settle() {
+    const c = G.cfg && G.cfg.campaign; if (!c) return null;
+    const m = byId(c.id); if (!m) return null;
+    const st = stats(), mine = st.find(s => s.t === meTeam()); if (!mine) return null;
+    const met = m.goals.map(g => goalMet(g, mine, st, G.cfg)), got = met[0] ? met.filter(Boolean).length : 0;
+    const key = (G.cfg.code || "") + ":" + c.id + ":" + (G.decisions ? G.decisions.length : 0);
+    const prev = stars(m.id), b = BELTS[m.bi], res = { m, met, got, prev, newStars: 0, coins: 0, sp: 0, belt: null, already: !!K.claimed[key] };
+    if (!res.already) {
+      K.claimed[key] = 1;
+      const rec = K.m[m.id] = Object.assign({ stars: 0, plays: 0, wins: 0 }, K.m[m.id]); rec.plays++; if (mine.rank === 1) rec.wins++;
+      if (got > prev) { res.newStars = got - prev; rec.stars = got; res.coins = res.newStars * b.coins; res.sp = res.newStars; }
+      else if (got) res.coins = 25;  // a pass you'd already got: a few coins for turning up
+      K.coins += res.coins; K.sp += res.sp;
+      if (m.exam && got && K.quiz[b.id] && K.belt === m.bi) { K.belt = m.bi + 1; K.coins += b.examCoins; K.sp += 2; res.belt = b; }
+      save();
+    }
+    return res;
+  }
+  function resultCard(r) {
+    const b = BELTS[r.m.bi], next = nextUp(), quizLeft = r.m.exam && !K.quiz[b.id];
+    return `<section class="d-card car-res ${r.got ? "ok" : "no"}"><div class="car-res-top"><div class="car-av sm">${CH.svg(look(), { crop: "bust", mood: r.got ? "happy" : "worried" })}</div>
+      <div><div class="d-lab">${b.name}${r.m.exam ? " exam" : ` · mission ${r.m.i + 1}`}</div><div class="d-team">${r.got ? (r.belt ? `${b.name} earned!` : "Mission passed") : "Mission not passed"}</div>
+      <div class="car-res-stars">${[0, 1, 2].map(i => `<span class="${r.met[i] && r.got ? "on" : ""}">${r.met[i] && r.got ? "★" : "☆"}</span>`).join("")}</div></div></div>
+      <ol class="car-goals">${r.m.goals.map((g, i) => `<li class="${r.met[i] ? "got" : ""}"><span class="gi">${r.met[i] ? "✓" : "✕"}</span><span>${e$(goalText(g))}${i === 0 ? " <em>to pass</em>" : ""}</span></li>`).join("")}</ol>
+      <p class="car-gain">${r.already ? "Already counted." : [r.coins ? `🪙 +${fmtC(r.coins)}` : "", r.sp ? `+${r.sp} skill point${r.sp > 1 ? "s" : ""}` : "", r.belt ? `🥋 ${b.name}, plus 🪙 ${fmtC(b.examCoins)} and 2 skill points` : ""].filter(Boolean).join(" · ") || (r.got ? "No new stars this time." : "The first goal passes the mission. Have another go.")}</p>
+      ${quizLeft && r.got ? `<p class="car-note">Now pass the exam quiz to earn the belt.</p>` : ""}
+      <div class="d-btns"><button class="btn" data-act="car-retry">🔁 ${r.got ? "Play it again" : "Try again"}</button><button class="btn" data-act="car-open">🥋 Career${K.sp ? ` (${K.sp} to spend)` : ""}</button>${next && next.id !== r.m.id && r.got ? `<button class="primary" data-act="car-next">Next: ${e$(next.title)}</button>` : ""}</div></section>`;
+  }
+  const _solo = window.showSoloResults;
+  if (typeof _solo === "function") window.showSoloResults = function () {
+    const r = _solo.apply(this, arguments);
+    try { const res = settle(); if (res) { const d = document.querySelector("#ov .dash"); if (d) d.insertAdjacentHTML("afterbegin", resultCard(res)); const p = document.getElementById("car-pill"); if (p) p.remove(); } } catch (e) { console.warn(e); }
+    return r;
+  };
+  if (typeof SET_ACTS === "object") {
+    const again = SET_ACTS["solo-again"];
+    Object.assign(SET_ACTS, {
+      "solo-again": (...a) => G.cfg && G.cfg.campaign ? play(G.cfg.campaign.id) : again(...a),
+      "car-retry": () => { const id = G.cfg && G.cfg.campaign && G.cfg.campaign.id; closeOv(); if (id) play(id); },
+      "car-open": () => { closeOv(); if (typeof HOME !== "undefined" && !HOME.on) showHome(); setTimeout(() => open(), 300); },
+      "car-next": () => { const n = nextUp(); closeOv(); if (n) { if (n.exam) { if (!HOME.on) showHome(); setTimeout(() => open({ k: "mission", id: n.id }), 300); } else play(n.id); } } });
+  }
+
+  /* ---------- clicks inside the career screen ---------- */
+  document.addEventListener("click", ev => {
+    const el = document.getElementById("car"); if (!el || !el.contains(ev.target) || el.classList.contains("car-intro")) return;
+    const b = ev.target.closest("[data-car]"); if (!b || b.disabled) return;
+    const a = b.dataset.car;
+    try { sfx("click"); } catch (e) {}
+    if (a === "close") return close();
+    if (a === "map") { VIEW = { k: "map" }; QZ = null; return draw(); }
+    if (a === "mission") { VIEW = { k: "mission", id: b.dataset.id }; QZ = null; draw(); el.scrollTop = 0; return; }
+    if (a === "plus") { const k = b.dataset.k; if (K.sp > 0 && K.st[k] < 10) { K.sp--; K.st[k]++; save(); draw(); } return; }
+    if (a === "play") return play(b.dataset.id);
+    if (a === "quiz") { const m = byId(VIEW.id) || (QZ && QZ.b.exam); quizStart(BELTS[m.bi]); VIEW = { k: "quiz", id: m.id }; return draw(); }
+    if (a === "ans" && QZ && QZ.ans === null) { QZ.ans = +b.dataset.i; const q = QZ.qs[QZ.i]; if (q.opts[QZ.ans] === q.right) { QZ.got++; try { sfx("right"); } catch (e) {} } else { try { sfx("wrong"); } catch (e) {} } return draw(); }
+    if (a === "next" && QZ) { QZ.i++; QZ.ans = null; if (QZ.i >= QZ.qs.length && QZ.got >= 8) { K.quiz[QZ.b.id] = 1; const ex = QZ.b.exam; if (passed(ex.id) && K.belt === ex.bi) { K.belt = ex.bi + 1; K.coins += QZ.b.examCoins; K.sp += 2; } save(); } return draw(); }
+  });
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && document.getElementById("car") && !document.querySelector(".car-intro")) close(); });
+
+  /* ---------- Career on the main menu ---------- */
+  window.openCareer = open;
+  window.__career = { K: () => K, QZ: () => QZ, set: j => { K = Object.assign(fresh(), j); save(); }, BELTS };  // for testing
+  const _items = window.hmItems;
+  if (typeof _items === "function") window.hmItems = function () {
+    const list = _items.apply(this, arguments), n = nextUp(), i = list.length && list[0][0] === "continue" ? 1 : 0;
+    list.splice(i, 0, ["career", "Career", `🥋 ${beltName()} · ⭐ ${totalStars()}${K.sp ? ` · ${K.sp} point${K.sp > 1 ? "s" : ""} to spend` : n ? ` · next: ${n.exam ? "Belt exam" : n.title}` : ""}`]);
+    return list;
+  };
+  const _act = window.homeAct;
+  if (typeof _act === "function") window.homeAct = function (k) { if (k === "career") return open(); return _act.apply(this, arguments); };
+  try { if (typeof HOME !== "undefined" && HOME.on) hmMenuRefresh(); } catch (e) {}  // the menu was drawn before this loaded: add Career to it
+  addEventListener("load", () => { try { if (typeof HOME !== "undefined" && HOME.on) hmMenuRefresh(); } catch (e) {} });
+  // a mission saved mid-game: put the goals button back
+  const _restore = () => { try { if (G && G.cfg && G.cfg.campaign && !isOver()) pill(); } catch (e) {} };
+  const _hide = window.hideHome;
+  if (typeof _hide === "function") window.hideHome = function (cb) { return _hide.call(this, () => { if (cb) cb(); setTimeout(_restore, 300); }); };
+  const _home = window.showHome;
+  if (typeof _home === "function") window.showHome = function () { const p = document.getElementById("car-pill"); if (p) p.remove(); return _home.apply(this, arguments); };
 })();
 
 </script>
