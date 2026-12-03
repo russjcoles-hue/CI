@@ -1,6 +1,6 @@
 // Offline support for The CI Game. The page itself is fetched fresh when there's signal (so updates arrive straight away)
 // and served from the cache when there isn't. Icons and fonts come from the cache first.
-const CACHE = "ci-game-9f5b6bbf8e";
+const CACHE = "ci-game-857fd5a523";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

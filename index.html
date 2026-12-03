@@ -7661,21 +7661,21 @@ function quickInd() { const c = HOME.last || {}; const id = c.mode === "story" &
 /* Quick play's seats: two computer players with different styles, and a roll for who goes first (going first is worth a few points) */
 function quickSeats(rnd = Math.random) {
   const keys = Object.keys(STYLES); for (let i = keys.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [keys[i], keys[j]] = [keys[j], keys[i]]; }
-  const ps = [{ name: "You", style: "", col: 0 }, { name: STYLES[keys[0]].name, style: keys[0], col: 1 }, { name: STYLES[keys[1]].name, style: keys[1], col: 2 }];
+  const ps = [{ name: (typeof appName === "function" && appName()) || "You", style: "", col: 0, me: 1 }, { name: STYLES[keys[0]].name, style: keys[0], col: 1 }, { name: STYLES[keys[1]].name, style: keys[1], col: 2 }];
   ps.forEach(p => { p.roll = [1 + Math.floor(rnd() * 6), 1 + Math.floor(rnd() * 6)]; p.tot = p.roll[0] + p.roll[1]; p.tb = rnd(); });
   const order = ps.slice().sort((a, b) => b.tot - a.tot || b.tb - a.tb), cpu = [], styles = {};
   order.forEach((p, i) => { if (p.style) { cpu.push(i + 1); styles[i + 1] = p.style; } });
-  return { names: order.map(p => p.name), colours: order.map(p => p.col), pieces: order.map(p => p.col), cpu, styles, rolls: order.map(p => ({ name: p.name, roll: p.roll, tot: p.tot, tie: order.filter(q => q.tot === p.tot).length > 1 })) };
+  return { names: order.map(p => p.name), colours: order.map(p => p.col), pieces: order.map(p => p.col), cpu, styles, rolls: order.map(p => ({ name: p.name, me: p.me, roll: p.roll, tot: p.tot, tie: order.filter(q => q.tot === p.tot).length > 1 })) };
 }
 function whoFirstPop(rolls) {
   if (!rolls || !rolls.length) return;
   const first = rolls[0], html = `<div class="fx-wrap qz wf-pop"><div class="fx-title">${lettering("WHO GOES FIRST?", LETTER.gold)}</div>
     <div class="wf-list">${rolls.map((r, i) => `<div class="wf-row ${i === 0 ? "first" : ""}" style="--c:${teamHex(i + 1)}">${tok(i + 1)}<b>${esc(r.name)}</b><span class="wf-dice">${rdie(r.roll[0])}${rdie(r.roll[1])}</span><span class="wf-tot">${r.tot}</span><span class="wf-pos">${ordinal(i + 1)}</span></div>`).join("")}</div>
-    <div class="fx-sub"><b>${first.name === "You" ? "You go first" : esc(first.name) + " goes first"}</b>${first.tie ? ", on a tie-break" : ""}. Then ${rolls.slice(1).map(r => r.name === "You" ? "you" : esc(r.name)).join(", then ")}.</div>
+    <div class="fx-sub"><b>${first.me ? "You go first" : esc(first.name) + " goes first"}</b>${first.tie ? ", on a tie-break" : ""}. Then ${rolls.slice(1).map(r => r.me ? "you" : esc(r.name)).join(", then ")}.</div>
     <div class="fx-foot"><button class="primary fx-go" data-qz="done">Let's go${touch ? "" : " <kbd>Space</kbd>"}</button></div></div>`;
   const go = () => FX.active && FX.active.done(false, true);
   qzOpen("#FFD23F", html + qzKevHtml("thumbs", "Good luck!"), { click: e => { const b = e.target.closest("[data-qz]"); if (b) go(); }, key: e => { if ([" ", "enter", "escape"].includes(e.key.toLowerCase())) { e.preventDefault(); go(); } } });
-  sfx("dice"); say([first.name === "You" ? "You go first." : `${first.name} goes first.`], { fresh: true });
+  sfx("dice"); say([first.me ? "You go first." : `${first.name} goes first.`], { fresh: true });
 }
 function quickPlay() {  // the standard game: you against two computer teams, Classic, on the picked board. New Starter: the induction with the usual settings
   const last = HOME.last || {};
@@ -9626,6 +9626,440 @@ function boot(data) {
 boot({});
 initCapabilities();
 window.__ci = { showSetupAgain: () => showSetup(true, true), showResults, showStoryResults, storyTestAct, enterTest, primary, MYIND: () => MYIND, KEY, openPresenter, zipRead, zipMake, regCsv, renderAll, recordSession, showPanel, storyNext, storyBack, storyLook, parseInduction, loadMyInduction, showCheatSheet, cheatText, indOf, storyPlan, G, E, C, VOX, CAP, HS, FX, BRAND, TEST, SND, SFX, MOMENTS, moment, runQuiz, runRound, quizSet, startRound, playQuizTurn, passQuizTurn, parseQuestions, addMyQuestions, soldTag, enterTest, exitTest, testSquare, testEvent, testTour, podiumArt, csvText, resultsName, primary, setDec, roll, endTurn, undo, restore, newGame, isOver, pickSpot };
+</script>
+<style>/* The CI Game app: the character creator and your character around the game */
+.chr { display: block; width: 100%; height: 100%; overflow: visible; }
+.cc { position: fixed; inset: 0; z-index: 400; background: radial-gradient(120% 70% at 30% 15%, #2E3A73 0%, #1B2247 55%, #141B3A 100%); color: #fff;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; font-family: var(--body, Figtree, system-ui, sans-serif);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.cc-top { display: flex; align-items: center; gap: 12px; padding: 12px 16px 6px; }
+.cc-top h2 { margin: 0; font: 800 26px/1.1 var(--display, "Bricolage Grotesque", sans-serif); }
+.cc-x { margin-left: auto; width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; font-size: 18px; }
+.cc-main { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.cc-left { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; padding: 0 16px 8px; }
+.cc-pv { height: min(34vh, 300px); aspect-ratio: 212 / 344; border: 0; background: radial-gradient(closest-side, rgba(180,240,60,.28), rgba(180,240,60,0) 75%); padding: 0; cursor: pointer; }
+.cc-namebox { width: min(100%, 420px); display: grid; gap: 4px; }
+.cc-namebox label { font-size: 13px; font-weight: 700; color: #B4F03C; }
+.cc-namebox input { font: 600 17px/1.2 inherit; padding: 11px 14px; border-radius: 12px; border: 2px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25); color: #fff; min-height: 46px; }
+.cc-namebox input:focus { outline: none; border-color: #B4F03C; }
+.cc-namebox input.bad { border-color: #FF6B6B; }
+.cc-right { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; background: rgba(0,0,0,.22); border-radius: 22px 22px 0 0; }
+.cc-tabs { display: flex; gap: 6px; padding: 10px 12px 6px; overflow-x: auto; }
+.cc-tabs button { flex: 1 0 auto; min-height: 42px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: transparent; color: #fff; font: 700 15px/1 inherit; padding: 0 16px; }
+.cc-tabs button.on { background: #B4F03C; color: #141B3A; border-color: #B4F03C; }
+.cc-body { overflow-y: auto; padding: 4px 12px 16px; -webkit-overflow-scrolling: touch; }
+.cc-sec h3 { margin: 12px 4px 8px; font: 800 15px/1 inherit; color: rgba(255,255,255,.8); }
+.cc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.cc-tiles.body { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.cc-tiles .tile { display: grid; grid-template-rows: auto auto; gap: 2px; padding: 6px 4px 6px; border-radius: 14px; border: 2px solid transparent; background: #F4F1E8; color: #141B3A; font: 700 12px/1.15 inherit; cursor: pointer; }
+.cc-tiles .tile svg { width: 100%; aspect-ratio: 1; height: auto; overflow: hidden; }
+.cc-tiles.body .tile svg { aspect-ratio: 200 / 180; }
+.cc-tiles.full .tile svg { aspect-ratio: 212 / 344; }
+.cc-tiles .tile.on { border-color: #B4F03C; box-shadow: 0 0 0 3px rgba(180,240,60,.45); background: #fff; }
+.cc-sw { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 2px; }
+.cc-sw .sw { width: 40px; height: 40px; border-radius: 50%; border: 3px solid rgba(255,255,255,.2); background: var(--c); cursor: pointer; }
+.cc-sw .sw.on { border-color: #B4F03C; box-shadow: 0 0 0 3px #141B3A inset; }
+.cc-foot { display: flex; gap: 10px; padding: 10px 16px 12px; background: #141B3A; border-top: 1px solid rgba(255,255,255,.1); }
+.cc-btn { flex: 1; min-height: 50px; border-radius: 14px; border: 0; background: #B4F03C; color: #141B3A; font: 800 17px/1 inherit; cursor: pointer; }
+.cc-btn.ghost { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.25); }
+.cc button:focus-visible { outline: 3px solid #FFD23F; outline-offset: 2px; }
+@media (min-width: 900px) {
+  .cc-main { grid-template-rows: none; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 16px; padding: 0 16px; }
+  .cc-left { align-content: center; } .cc-pv { height: min(62vh, 520px); }
+  .cc-right { border-radius: 22px; margin-bottom: 12px; }
+  .cc-tiles { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+}
+/* on the main menu: you, standing in the room */
+.me-stand { position: absolute; z-index: 3; right: 2.5vw; bottom: 5vh; height: min(46vh, 430px); aspect-ratio: 212 / 344; border: 0; background: none; padding: 0; cursor: pointer; animation: meIn .7s cubic-bezier(.2, 1.3, .4, 1) both; }
+.me-stand > svg { filter: drop-shadow(0 10px 12px rgba(0,0,0,.35)); }
+.me-tag { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); background: #B4F03C; color: #141B3A; font: 800 14px/1 var(--display, sans-serif); padding: 6px 10px; border-radius: 999px; white-space: nowrap; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+.me-say { position: absolute; right: 78%; top: 6%; background: #fff; color: #141B3A; font: 700 14px/1.25 var(--body, sans-serif); padding: 8px 12px; border-radius: 14px; white-space: nowrap; box-shadow: 0 4px 0 rgba(0,0,0,.18); animation: meSay 4s .9s both; }
+.me-say::after { content: ""; position: absolute; right: -7px; top: 50%; border: 7px solid transparent; border-left-color: #fff; border-right: 0; transform: translateY(-50%); }
+@keyframes meIn { from { transform: translateY(30px); opacity: 0; } }
+@keyframes meSay { 0% { opacity: 0; transform: scale(.7); } 8%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.home.mode-play .me-stand, .home.panel .me-stand { opacity: 0; pointer-events: none; transition: opacity .3s; }
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  .me-stand { right: 3%; bottom: auto; top: calc(48% - min(30vh, 250px) + 4px); height: min(30vh, 250px); }
+  .me-say { font-size: 13px; padding: 7px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .me-stand, .me-say { animation: none; } }
+/* settings */
+.me-set .me-row { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+.me-set .me-av { width: 72px; height: 72px; border-radius: 50%; background: #F4F1E8; overflow: hidden; flex: none; }
+.me-set .me-av svg { width: 100%; height: 100%; }
+.me-file { cursor: pointer; }
+.me-text { width: 100%; margin-top: 8px; font: 13px/1.3 ui-monospace, monospace; border-radius: 10px; padding: 8px; }
+</style>
+<script>/* The CI Game app: characters. Flat colour, thick outlines, big heads: somewhere between South Park and Bob's Burgers.
+   charSvg(look, { mood, crop }) draws one as an SVG string. Everything is built from a few shapes on a 200 x 320 box. */
+const CH = (() => {
+  const INK = "#232338", SW = 3.4;
+  const SKINS = ["#FFE0C7", "#F9CFA8", "#EDB98A", "#D69C6E", "#B97A4F", "#97603A", "#704426", "#4E2E1A"];
+  const HAIRC = { black: "#22201F", dark: "#3B2A20", brown: "#6B4423", auburn: "#8E3B1F", ginger: "#D2691E", blonde: "#E8C468", platinum: "#F1E6C4", grey: "#9A9AA0", white: "#E9E9EC",
+    blue: "#3D6BE0", pink: "#F06BA8", green: "#47B36B", purple: "#8A5CD6" };
+  const CLOTH = ["#E5484D", "#F2994A", "#F2C94C", "#6FCF97", "#2D9C6B", "#56CCF2", "#2F80ED", "#1F3A93", "#9B51E0", "#F06BA8", "#FFFFFF", "#BDBDBD", "#4F4F4F", "#1E1E24", "#8B5E3C", "#C9A46B"];
+  const HEADS = { round: [60, 58], oval: [54, 64], wide: [66, 55], square: [58, 58], long: [50, 66] };
+  const BUILDS = { slim: 43, average: 50, broad: 58 };
+  const mix = (hex, k) => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, f = c => Math.max(0, Math.min(255, Math.round(k < 0 ? c * (1 + k) : c + (255 - c) * k)));
+    return "#" + [f(r), f(g), f(b)].map(x => x.toString(16).padStart(2, "0")).join(""); };
+  const st = (w = SW) => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+  const f = n => Math.round(n * 10) / 10;
+
+  /* ---------- the look ---------- */
+  const DEFAULT = { head: "round", skin: 2, eyes: "round", brows: "soft", nose: "button", blush: false, hair: "short", hairc: "brown", facial: "none", glasses: "none", hat: "none",
+    top: "tee", topc: "#2F80ED", bottoms: "jeans", botc: "#3C5A9A", shoes: "trainers", shoec: "#E5484D", build: "average" };
+
+  /* ---------- pieces ---------- */
+  function headShape(h) {
+    const { cx, cy, rx, ry, kind } = h;
+    if (kind === "square") return `<rect x="${cx - rx}" y="${cy - ry}" width="${rx * 2}" height="${ry * 2}" rx="${rx * .5}"/>`;
+    return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`;
+  }
+  // the top of the head as an arc, pushed out by `out` for hair volume: from the left temple over to the right
+  const arc = (h, out, y0) => { const { cx, cy, rx, ry } = h, L = cx - rx - out, R = cx + rx + out, k = 1.36 + out / ry * .55;
+    return { L, R, d: `M${f(L)},${f(y0)} C${f(L)},${f(cy - ry * k)} ${f(R)},${f(cy - ry * k)} ${f(R)},${f(y0)}` }; };
+  // a point on the head's outline at angle a (0 = right, 90 = top), r = scale
+  const onHead = (h, a, r = 1) => [h.cx + Math.cos(a * Math.PI / 180) * h.rx * r, h.cy - Math.sin(a * Math.PI / 180) * h.ry * r];
+
+  function hairBack(L, h, c) {
+    const { cx, cy, rx, ry } = h, s = st();
+    switch (L.hair) {
+      case "long": return `<path d="M${cx - rx - 7},${cy - ry * .2} C${cx - rx - 14},${cy + ry * .9} ${cx - rx - 6},${cy + ry + 34} ${cx - rx + 10},${cy + ry + 44} L${cx + rx - 10},${cy + ry + 44} C${cx + rx + 6},${cy + ry + 34} ${cx + rx + 14},${cy + ry * .9} ${cx + rx + 7},${cy - ry * .2} Z" fill="${c}" ${s}/>`;
+      case "bob": return `<path d="M${cx - rx - 8},${cy - ry * .25} C${cx - rx - 12},${cy + ry * .5} ${cx - rx - 8},${cy + ry * .8} ${cx - rx + 2},${cy + ry * .82} L${cx + rx - 2},${cy + ry * .82} C${cx + rx + 8},${cy + ry * .8} ${cx + rx + 12},${cy + ry * .5} ${cx + rx + 8},${cy - ry * .25} Z" fill="${c}" ${s}/>`;
+      case "afro": { const R = rx * 1.36, ox = cx, oy = cy - ry * .28; let b = ""; for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, x = ox + Math.cos(a) * R, y = oy + Math.sin(a) * R * .92; b += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(rx * .3)}"/>`; }
+        return `<g fill="${c}" ${s}>${b}</g><ellipse cx="${ox}" cy="${oy}" rx="${R}" ry="${R * .92}" fill="${c}"/>`; }
+      case "emo": return `<path d="M${cx - rx - 6},${cy - ry * .2} C${cx - rx - 10},${cy + ry * .7} ${cx - rx},${cy + ry + 10} ${cx - rx + 14},${cy + ry + 16} L${cx + rx - 14},${cy + ry + 16} C${cx + rx},${cy + ry + 10} ${cx + rx + 10},${cy + ry * .7} ${cx + rx + 6},${cy - ry * .2} Z" fill="${c}" ${s}/>`;
+      case "mullet": return `<path d="M${cx - rx - 2},${cy + ry * .1} C${cx - rx - 6},${cy + ry * .9} ${cx - rx + 4},${cy + ry + 24} ${cx - rx + 18},${cy + ry + 30} L${cx + rx - 18},${cy + ry + 30} C${cx + rx - 4},${cy + ry + 24} ${cx + rx + 6},${cy + ry * .9} ${cx + rx + 2},${cy + ry * .1} Z" fill="${c}" ${s}/>`;
+      case "ponytail": return `<path d="M${cx + rx * .55},${cy - ry * .75} C${cx + rx + 30},${cy - ry * .6} ${cx + rx + 26},${cy + ry * .6} ${cx + rx + 6},${cy + ry + 16} C${cx + rx + 18},${cy + ry * .4} ${cx + rx + 6},${cy - ry * .25} ${cx + rx * .5},${cy - ry * .4} Z" fill="${c}" ${s}/>`;
+      case "bun": return `<circle cx="${cx}" cy="${cy - ry - 8}" r="${rx * .33}" fill="${c}" ${s}/>`;
+      default: return "";
+    }
+  }
+  function hairFront(L, h, c, hatOn) {
+    const { cx, cy, rx, ry } = h, s = st(), hi = mix(c, .22);
+    let style = L.hair;
+    if (hatOn && ["quiff", "spiky", "mohawk", "afro", "bun", "curly"].includes(style)) style = "short";  // a hat flattens the tall ones
+    const temple = cy - ry * .12;
+    const cap = (out, line) => { const a = arc(h, out, temple); return `<path d="${a.d} ${line(a)} Z" fill="${c}" ${s}/>`; };
+    switch (style) {
+      case "bald": return `<path d="M${cx - rx * .35},${cy - ry * .78} Q${cx - rx * .1},${cy - ry * .95} ${cx + rx * .15},${cy - ry * .86}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>`;
+      case "buzz": return cap(1.5, a => `C${f(a.R - 4)},${f(cy - ry * .45)} ${f(cx + rx * .4)},${f(cy - ry * .6)} ${cx},${f(cy - ry * .6)} C${f(cx - rx * .4)},${f(cy - ry * .6)} ${f(a.L + 4)},${f(cy - ry * .45)} ${f(a.L)},${f(temple)}`).replace(`fill="${c}"`, `fill="${c}" fill-opacity=".85"`);
+      case "short": return cap(4, a => `C${f(a.R - 2)},${f(cy - ry * .4)} ${f(cx + rx * .55)},${f(cy - ry * .66)} ${f(cx - rx * .2)},${f(cy - ry * .7)} C${f(cx - rx * .55)},${f(cy - ry * .55)} ${f(a.L + 2)},${f(cy - ry * .42)} ${f(a.L)},${f(temple)}`)
+        + `<path d="M${f(cx - rx * .2)},${f(cy - ry * .7)} Q${f(cx - rx * .05)},${f(cy - ry * .95)} ${f(cx + rx * .1)},${f(cy - ry * 1.12)}" fill="none" ${st(2.2)}/>`;
+      case "slick": return cap(3, a => `C${f(a.R - 2)},${f(cy - ry * .55)} ${f(cx + rx * .4)},${f(cy - ry * .82)} ${cx},${f(cy - ry * .82)} C${f(cx - rx * .4)},${f(cy - ry * .82)} ${f(a.L + 2)},${f(cy - ry * .55)} ${f(a.L)},${f(temple)}`)
+        + [-.45, -.15, .15, .45].map(k => `<path d="M${f(cx + rx * k)},${f(cy - ry * .86)} Q${f(cx + rx * k * 1.05)},${f(cy - ry * 1.1)} ${f(cx + rx * k * .8)},${f(cy - ry * 1.28)}" fill="none" stroke="${hi}" stroke-width="2.6" stroke-linecap="round"/>`).join("");
+      case "quiff": return cap(3, a => `C${f(a.R - 2)},${f(cy - ry * .45)} ${f(cx + rx * .5)},${f(cy - ry * .68)} ${cx},${f(cy - ry * .68)} C${f(cx - rx * .5)},${f(cy - ry * .68)} ${f(a.L + 2)},${f(cy - ry * .45)} ${f(a.L)},${f(temple)}`)
+        + `<path d="M${f(cx - rx * .62)},${f(cy - ry * .62)} C${f(cx - rx * .7)},${f(cy - ry * 1.55)} ${f(cx + rx * .85)},${f(cy - ry * 1.75)} ${f(cx + rx * .7)},${f(cy - ry * .95)} C${f(cx + rx * .4)},${f(cy - ry * 1.2)} ${f(cx - rx * .1)},${f(cy - ry * .95)} ${f(cx - rx * .62)},${f(cy - ry * .62)} Z" fill="${c}" ${s}/>`
+        + `<path d="M${f(cx - rx * .3)},${f(cy - ry * 1.1)} Q${f(cx + rx * .1)},${f(cy - ry * 1.5)} ${f(cx + rx * .5)},${f(cy - ry * 1.3)}" fill="none" stroke="${hi}" stroke-width="3" stroke-linecap="round"/>`;
+      case "spiky": { const pts = []; for (let i = 0; i <= 14; i++) { const ang = 190 - i * 200 / 14, [x, y] = onHead(h, ang, i % 2 ? 1.34 : 1.05); pts.push(`${f(x)},${f(y)}`); }
+        return `<path d="M${pts.join(" L")} C${f(cx + rx * .7)},${f(cy - ry * .45)} ${f(cx + rx * .3)},${f(cy - ry * .62)} ${cx},${f(cy - ry * .62)} C${f(cx - rx * .3)},${f(cy - ry * .62)} ${f(cx - rx * .7)},${f(cy - ry * .45)} ${pts[0]} Z" fill="${c}" ${s}/>`; }
+      case "curly": case "afro": { let b = ""; const n = style === "afro" ? 9 : 11, r = style === "afro" ? rx * .32 : rx * .24;
+        for (let i = 0; i < n; i++) { const ang = 180 - i * 180 / (n - 1), [x, y] = onHead(h, ang, style === "afro" ? .98 : 1.02); b += `<circle cx="${f(x)}" cy="${f(y - (style === "afro" ? 6 : 2))}" r="${f(r)}"/>`; }
+        const a = arc(h, 2, temple);
+        return `<g fill="${c}" ${s}>${b}</g><path d="${a.d} C${f(a.R - 4)},${f(cy - ry * .5)} ${cx},${f(cy - ry * .66)} ${cx},${f(cy - ry * .66)} C${cx},${f(cy - ry * .66)} ${f(a.L + 4)},${f(cy - ry * .5)} ${f(a.L)},${f(temple)} Z" fill="${c}"/>`
+          + `<path d="M${f(a.L + 2)},${f(temple)} C${f(cx - rx * .6)},${f(cy - ry * .56)} ${f(cx - rx * .2)},${f(cy - ry * .66)} ${cx},${f(cy - ry * .66)} C${f(cx + rx * .2)},${f(cy - ry * .66)} ${f(cx + rx * .6)},${f(cy - ry * .56)} ${f(a.R - 2)},${f(temple)}" fill="none" ${st(2.4)}/>`; }
+      case "long": case "ponytail": case "bun": return cap(4, a => `C${f(a.R - 2)},${f(cy - ry * .5)} ${f(cx + rx * .35)},${f(cy - ry * .78)} ${cx},${f(cy - ry * .84)} C${f(cx - rx * .35)},${f(cy - ry * .78)} ${f(a.L + 2)},${f(cy - ry * .5)} ${f(a.L)},${f(temple)}`)
+        + (style === "long" ? `<path d="M${f(cx - rx - 4)},${f(temple)} C${f(cx - rx - 6)},${f(cy + ry * .4)} ${f(cx - rx + 2)},${f(cy + ry * .75)} ${f(cx - rx + 8)},${f(cy + ry * .9)} L${f(cx - rx * .82)},${f(cy - ry * .2)} Z" fill="${c}" ${s}/><path d="M${f(cx + rx + 4)},${f(temple)} C${f(cx + rx + 6)},${f(cy + ry * .4)} ${f(cx + rx - 2)},${f(cy + ry * .75)} ${f(cx + rx - 8)},${f(cy + ry * .9)} L${f(cx + rx * .82)},${f(cy - ry * .2)} Z" fill="${c}" ${s}/>` : "")
+        + `<path d="M${cx},${f(cy - ry * .84)} L${cx},${f(cy - ry * 1.2)}" ${st(2.2)}/>`;
+      case "bob": return cap(5, a => `L${f(a.R)},${f(cy - ry * .28)} L${f(a.L)},${f(cy - ry * .28)}`)
+        + `<path d="M${f(cx - rx - 5)},${f(cy - ry * .35)} L${f(cx - rx - 6)},${f(cy + ry * .78)} L${f(cx - rx * .78)},${f(cy + ry * .78)} L${f(cx - rx * .8)},${f(cy - ry * .3)} Z M${f(cx + rx + 5)},${f(cy - ry * .35)} L${f(cx + rx + 6)},${f(cy + ry * .78)} L${f(cx + rx * .78)},${f(cy + ry * .78)} L${f(cx + rx * .8)},${f(cy - ry * .3)} Z" fill="${c}" ${s}/>`;
+      case "mohawk": return cap(1, a => `C${f(a.R - 2)},${f(cy - ry * .45)} ${cx},${f(cy - ry * .6)} ${cx},${f(cy - ry * .6)} C${cx},${f(cy - ry * .6)} ${f(a.L + 2)},${f(cy - ry * .45)} ${f(a.L)},${f(temple)}`).replace(`fill="${c}"`, `fill="${c}" fill-opacity=".35"`)
+        + `<path d="M${f(cx - rx * .2)},${f(cy - ry * .62)} C${f(cx - rx * .3)},${f(cy - ry * 1.5)} ${f(cx - rx * .05)},${f(cy - ry * 1.9)} ${f(cx + rx * .15)},${f(cy - ry * 1.95)} C${f(cx + rx * .12)},${f(cy - ry * 1.6)} ${f(cx + rx * .3)},${f(cy - ry * 1.3)} ${f(cx + rx * .2)},${f(cy - ry * .62)} Z" fill="${c}" ${s}/>`;
+      case "emo": return cap(4, a => `C${f(a.R - 2)},${f(cy - ry * .4)} ${f(cx + rx * .5)},${f(cy - ry * .6)} ${f(cx + rx * .3)},${f(cy - ry * .6)} L${f(a.L)},${f(temple)}`)
+        + `<path d="M${f(cx - rx - 4)},${f(cy - ry * .3)} C${f(cx - rx * .4)},${f(cy - ry * 1.25)} ${f(cx + rx * .9)},${f(cy - ry * .9)} ${f(cx + rx * .7)},${f(cy + ry * .12)} C${f(cx + rx * .45)},${f(cy - ry * .35)} ${f(cx - rx * .1)},${f(cy - ry * .5)} ${f(cx - rx * .55)},${f(cy - ry * .45)} Z" fill="${c}" ${s}/>`
+        + `<path d="M${f(cx - rx * .2)},${f(cy - ry * .8)} Q${f(cx + rx * .35)},${f(cy - ry * .75)} ${f(cx + rx * .55)},${f(cy - ry * .2)}" fill="none" stroke="${hi}" stroke-width="3" stroke-linecap="round"/>`;
+      case "mullet": return cap(3, a => `C${f(a.R - 2)},${f(cy - ry * .42)} ${f(cx + rx * .5)},${f(cy - ry * .62)} ${cx},${f(cy - ry * .62)} C${f(cx - rx * .5)},${f(cy - ry * .62)} ${f(a.L + 2)},${f(cy - ry * .42)} ${f(a.L)},${f(temple)}`);
+      case "receding": return `<path d="M${f(cx - rx - 2)},${f(cy + ry * .05)} C${f(cx - rx - 4)},${f(cy - ry * .45)} ${f(cx - rx * .7)},${f(cy - ry * .8)} ${f(cx - rx * .45)},${f(cy - ry * .78)} C${f(cx - rx * .65)},${f(cy - ry * .45)} ${f(cx - rx * .8)},${f(cy - ry * .2)} ${f(cx - rx * .82)},${f(cy + ry * .05)} Z M${f(cx + rx + 2)},${f(cy + ry * .05)} C${f(cx + rx + 4)},${f(cy - ry * .45)} ${f(cx + rx * .7)},${f(cy - ry * .8)} ${f(cx + rx * .45)},${f(cy - ry * .78)} C${f(cx + rx * .65)},${f(cy - ry * .45)} ${f(cx + rx * .8)},${f(cy - ry * .2)} ${f(cx + rx * .82)},${f(cy + ry * .05)} Z" fill="${c}" ${s}/>`
+        + `<path d="M${cx - rx * .3},${cy - ry * .8} Q${cx},${cy - ry * .95} ${cx + rx * .25},${cy - ry * .86}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/>`;
+      default: return "";
+    }
+  }
+  function face(L, h, mood, skin) {
+    const { cx, cy, rx } = h, dx = rx * .37, ey = cy - 4, eyeC = L.eyes;
+    let eyeRx = { round: 12, wide: 14.5, narrow: 12, sleepy: 12, dot: 4.2 }[eyeC] || 12, eyeRy = { round: 14, wide: 16.5, narrow: 8.5, sleepy: 13, dot: 5.4 }[eyeC] || 14;
+    if (mood === "shock") { eyeRx *= 1.15; eyeRy *= 1.2; }
+    let o = "";
+    // eyes
+    [-1, 1].forEach(sd => { const x = cx + sd * dx;
+      if (eyeC === "dot") { o += `<ellipse cx="${f(x)}" cy="${ey}" rx="${f(eyeRx)}" ry="${f(eyeRy)}" fill="${INK}"/>`; return; }
+      const pr = mood === "shock" ? eyeRx * .28 : eyeRx * .42, px = x + eyeRx * .08, py = ey + (eyeC === "narrow" ? 0 : 1.5);
+      o += `<ellipse cx="${f(x)}" cy="${ey}" rx="${f(eyeRx)}" ry="${f(eyeRy)}" fill="#fff" ${st(3)}/><circle cx="${f(px)}" cy="${f(py)}" r="${f(pr)}" fill="${INK}"/><circle cx="${f(px + pr * .35)}" cy="${f(py - pr * .4)}" r="${f(pr * .32)}" fill="#fff"/>`;
+      if (eyeC === "sleepy" || mood === "smug") o += `<path d="M${f(x - eyeRx - 1)},${ey} A${eyeRx + 1},${eyeRy + 1} 0 0 1 ${f(x + eyeRx + 1)},${ey} Z" fill="${skin}" ${st(3)}/>`;
+    });
+    // brows
+    const by = ey - eyeRy - 8, bc = mix(HAIRC[L.hairc] || HAIRC.brown, -.25), bw = L.brows === "thick" ? 7.5 : L.brows === "thin" ? 3.2 : 5;
+    [-1, 1].forEach(sd => { const x = cx + sd * dx; let inner = 0, outer = 0, lift = 0;
+      if (L.brows === "angry" || mood === "grimace") { inner = 6; outer = -3; } if (mood === "shock") lift = -7; if (mood === "worried" ) { inner = -6; outer = 3; }
+      if (mood === "smug" && sd === 1) lift = -6;
+      const x1 = x - sd * 10, x2 = x + sd * 10;
+      o += `<path d="M${f(x1)},${f(by + inner + lift)} Q${f(x)},${f(by - 5 + lift)} ${f(x2)},${f(by + outer + lift)}" fill="none" stroke="${bc}" stroke-width="${bw}" stroke-linecap="round"/>`; });
+    // nose
+    const ny = cy + 14, ns = mix(skin, -.12);
+    if (L.nose === "button") o += `<path d="M${cx - 6},${ny} Q${cx},${ny + 7} ${cx + 6},${ny}" fill="none" ${st(3)}/>`;
+    if (L.nose === "bulb") o += `<ellipse cx="${cx}" cy="${ny - 1}" rx="12" ry="10" fill="${ns}" ${st(3)}/>`;
+    if (L.nose === "pointy") o += `<path d="M${cx + 2},${ny - 16} L${cx - 9},${ny + 4} L${cx + 5},${ny + 4}" fill="${ns}" ${st(3)}/>`;
+    if (L.nose === "long") o += `<path d="M${cx - 5},${ny - 20} C${cx - 9},${ny - 4} ${cx - 13},${ny + 6} ${cx - 2},${ny + 8} C${cx + 8},${ny + 9} ${cx + 9},${ny + 1} ${cx + 4},${ny - 2}" fill="${ns}" ${st(3)}/>`;
+    // blush
+    if (L.blush) o += `<ellipse cx="${f(cx - dx - 6)}" cy="${cy + 20}" rx="9" ry="5.5" fill="#F06B7B" fill-opacity=".35"/><ellipse cx="${f(cx + dx + 6)}" cy="${cy + 20}" rx="9" ry="5.5" fill="#F06B7B" fill-opacity=".35"/>`;
+    return o;
+  }
+  function mouth(h, mood) {
+    const { cx, cy } = h, my = cy + 36;
+    if (mood === "grimace") return `<rect x="${cx - 17}" y="${my - 7}" width="34" height="15" rx="6" fill="#fff" ${st(3)}/><path d="M${cx - 17},${my} H${cx + 17} M${cx - 8},${my - 7} V${my + 8} M${cx},${my - 7} V${my + 8} M${cx + 8},${my - 7} V${my + 8}" stroke="${INK}" stroke-width="2"/>`;
+    if (mood === "shock") return `<ellipse cx="${cx}" cy="${my + 2}" rx="8" ry="10" fill="#5A1E2A" ${st(3)}/>`;
+    if (mood === "neutral") return `<path d="M${cx - 12},${my} Q${cx},${my + 4} ${cx + 12},${my}" fill="none" ${st(3.2)}/>`;
+    if (mood === "smug") return `<path d="M${cx - 12},${my + 2} Q${cx + 2},${my + 6} ${cx + 14},${my - 5}" fill="none" ${st(3.2)}/>`;
+    if (mood === "worried") return `<path d="M${cx - 12},${my + 3} Q${cx},${my - 4} ${cx + 12},${my + 3}" fill="none" ${st(3.2)}/>`;
+    // happy: open grin with teeth
+    return `<path d="M${cx - 18},${my - 4} Q${cx},${my + 20} ${cx + 18},${my - 4} Z" fill="#5A1E2A" ${st(3)}/><path d="M${cx - 15},${my - 2.5} Q${cx},${my + 2} ${cx + 15},${my - 2.5} L${cx + 13},${my - 3.5} L${cx - 13},${my - 3.5} Z" fill="#fff"/><path d="M${cx - 7},${my + 9} Q${cx},${my + 5} ${cx + 7},${my + 9} Q${cx},${my + 12} ${cx - 7},${my + 9} Z" fill="#E8707E"/>`;
+  }
+  function facialHair(L, h, c, part) {
+    const { cx, cy, rx, ry } = h, s = st(2.6), my = cy + 36;
+    if (part === "under") {
+      if (L.facial === "stubble") return `<path d="M${cx - rx * .92},${cy + ry * .1} C${cx - rx * .9},${cy + ry * .95} ${cx + rx * .9},${cy + ry * .95} ${cx + rx * .92},${cy + ry * .1} C${cx + rx * .6},${cy + ry * .55} ${cx - rx * .6},${cy + ry * .55} ${cx - rx * .92},${cy + ry * .1} Z" fill="${c}" fill-opacity=".28"/>`;
+      if (L.facial === "beard") return `<path d="M${cx - rx * .96},${cy + ry * .05} C${cx - rx},${cy + ry * 1.3} ${cx + rx},${cy + ry * 1.3} ${cx + rx * .96},${cy + ry * .05} C${cx + rx * .7},${cy + ry * .5} ${cx + rx * .35},${my - 12} ${cx},${my - 12} C${cx - rx * .35},${my - 12} ${cx - rx * .7},${cy + ry * .5} ${cx - rx * .96},${cy + ry * .05} Z" fill="${c}" ${s}/>`;
+      if (L.facial === "goatee") return `<path d="M${cx - 16},${my + 9} Q${cx},${my + 34} ${cx + 16},${my + 9} Q${cx},${my + 16} ${cx - 16},${my + 9} Z" fill="${c}" ${s}/>`;
+      return "";
+    }
+    if (L.facial === "moustache" || L.facial === "beard" || L.facial === "goatee") return `<path d="M${cx - 22},${my - 3} C${cx - 16},${my - 16} ${cx - 4},${my - 14} ${cx},${my - 9} C${cx + 4},${my - 14} ${cx + 16},${my - 16} ${cx + 22},${my - 3} C${cx + 12},${my - 8} ${cx + 4},${my - 6} ${cx},${my - 4} C${cx - 4},${my - 6} ${cx - 12},${my - 8} ${cx - 22},${my - 3} Z" fill="${c}" ${s}/>`;
+    if (L.facial === "handlebar") return `<path d="M${cx - 30},${my - 14} C${cx - 34},${my - 4} ${cx - 24},${my} ${cx - 18},${my - 6} C${cx - 12},${my - 14} ${cx - 4},${my - 12} ${cx},${my - 8} C${cx + 4},${my - 12} ${cx + 12},${my - 14} ${cx + 18},${my - 6} C${cx + 24},${my} ${cx + 34},${my - 4} ${cx + 30},${my - 14} C${cx + 26},${my - 6} ${cx + 22},${my - 6} ${cx + 18},${my - 10} C${cx + 8},${my - 18} ${cx + 2},${my - 14} ${cx},${my - 12} C${cx - 2},${my - 14} ${cx - 8},${my - 18} ${cx - 18},${my - 10} C${cx - 22},${my - 6} ${cx - 26},${my - 6} ${cx - 30},${my - 14} Z" fill="${c}" ${s}/>`;
+    return "";
+  }
+  function glasses(L, h) {
+    const { cx, cy, rx } = h, dx = rx * .37, ey = cy - 4, k = L.glasses;
+    if (k === "none") return "";
+    if (k === "round") return `<g fill="#fff" fill-opacity=".12" ${st(3)}><circle cx="${f(cx - dx)}" cy="${ey}" r="17"/><circle cx="${f(cx + dx)}" cy="${ey}" r="17"/></g><path d="M${f(cx - dx + 17)},${ey - 2} Q${cx},${ey - 8} ${f(cx + dx - 17)},${ey - 2} M${f(cx - dx - 17)},${ey - 3} L${f(cx - rx + 2)},${ey - 6} M${f(cx + dx + 17)},${ey - 3} L${f(cx + rx - 2)},${ey - 6}" fill="none" ${st(3)}/>`;
+    if (k === "square" || k === "thick") { const w = k === "thick" ? 6 : 3, c = k === "thick" ? INK : "#3B3F52";
+      return `<g fill="#fff" fill-opacity=".12" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"><rect x="${f(cx - dx - 18)}" y="${ey - 14}" width="36" height="27" rx="6"/><rect x="${f(cx + dx - 18)}" y="${ey - 14}" width="36" height="27" rx="6"/></g><path d="M${f(cx - dx + 18)},${ey - 4} H${f(cx + dx - 18)} M${f(cx - dx - 18)},${ey - 6} L${f(cx - rx + 2)},${ey - 8} M${f(cx + dx + 18)},${ey - 6} L${f(cx + rx - 2)},${ey - 8}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`; }
+    if (k === "shades") return `<path d="M${f(cx - dx - 20)},${ey - 12} H${f(cx + dx + 20)} L${f(cx + dx + 18)},${ey + 4} Q${f(cx + dx + 14)},${ey + 16} ${f(cx + dx)},${ey + 14} Q${f(cx + dx - 14)},${ey + 12} ${f(cx + dx - 16)},${ey} L${f(cx + 4)},${ey - 4} L${f(cx - 4)},${ey - 4} L${f(cx - dx + 16)},${ey} Q${f(cx - dx + 14)},${ey + 12} ${f(cx - dx)},${ey + 14} Q${f(cx - dx - 14)},${ey + 16} ${f(cx - dx - 18)},${ey + 4} Z" fill="#14141E" ${st(3)}/><path d="M${f(cx - dx - 10)},${ey - 6} L${f(cx - dx - 3)},${ey - 6} M${f(cx + dx - 10)},${ey - 6} L${f(cx + dx - 3)},${ey - 6}" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/>`;
+    return "";
+  }
+  function hat(L, h) {
+    const { cx, cy, rx, ry } = h, s = st(), k = L.hat, c = L.hatc || "#E5484D";
+    if (k === "none") return "";
+    const band = cy - ry * .42;
+    const dome = (out, top) => `M${f(cx - rx - out)},${f(band)} C${f(cx - rx - out)},${f(cy - ry * top)} ${f(cx + rx + out)},${f(cy - ry * top)} ${f(cx + rx + out)},${f(band)} Z`;
+    if (k === "beanie") return `<path d="${dome(4, 1.55)}" fill="${c}" ${s}/><rect x="${f(cx - rx - 7)}" y="${f(band - 12)}" width="${f(rx * 2 + 14)}" height="20" rx="8" fill="${mix(c, -.15)}" ${s}/>${[-.6, -.3, 0, .3, .6].map(q => `<path d="M${f(cx + rx * q)},${f(band - 8)} V${f(band + 4)}" stroke="${mix(c, -.35)}" stroke-width="2.2"/>`).join("")}<circle cx="${cx}" cy="${f(cy - ry * 1.18)}" r="11" fill="${mix(c, .35)}" ${s}/>`;
+    if (k === "cap" || k === "backcap") { const d = `<path d="${dome(3, 1.5)}" fill="${c}" ${s}/><path d="M${cx},${f(cy - ry * 1.08)} V${f(band)}" stroke="${mix(c, -.3)}" stroke-width="2.4"/><circle cx="${cx}" cy="${f(cy - ry * 1.1)}" r="4" fill="${mix(c, -.2)}" ${st(2)}/>`;
+      return k === "cap" ? d + `<path d="M${f(cx - rx * .95)},${f(band)} Q${cx},${f(band - 8)} ${f(cx + rx * .95)},${f(band)} Q${f(cx + rx * .7)},${f(band + 18)} ${cx},${f(band + 16)} Q${f(cx - rx * .7)},${f(band + 18)} ${f(cx - rx * .95)},${f(band)} Z" fill="${mix(c, -.12)}" ${s}/>`
+        : d + `<path d="M${f(cx - 16)},${f(band - 2)} h32" stroke="${INK}" stroke-width="3"/><rect x="${f(cx - 10)}" y="${f(band - 9)}" width="20" height="9" rx="3" fill="${mix(c, .3)}" ${st(2)}/>`; }
+    if (k === "hardhat") return `<path d="${dome(6, 1.75)}" fill="${c}" ${s}/><path d="M${cx},${f(cy - ry * 1.3)} V${f(band)}" stroke="${mix(c, -.2)}" stroke-width="9"/><path d="M${cx},${f(cy - ry * 1.3)} V${f(band)}" ${st(2.2)} fill="none"/><ellipse cx="${cx}" cy="${f(band + 1)}" rx="${f(rx + 20)}" ry="9" fill="${mix(c, -.08)}" ${s}/>`;
+    if (k === "bucket") return `<path d="${dome(2, 1.5)}" fill="${c}" ${s}/><path d="M${f(cx - rx - 4)},${f(band - 4)} L${f(cx - rx - 20)},${f(band + 14)} Q${cx},${f(band + 26)} ${f(cx + rx + 20)},${f(band + 14)} L${f(cx + rx + 4)},${f(band - 4)} Q${cx},${f(band + 4)} ${f(cx - rx - 4)},${f(band - 4)} Z" fill="${mix(c, -.12)}" ${s}/>`;
+    return "";
+  }
+
+  /* ---------- clothes ---------- */
+  function body(L, mood) {
+    const hw = BUILDS[L.build] || 50, skin = SKINS[L.skin] || SKINS[2], skinD = mix(skin, -.14), s = st();
+    const top = TOPS[L.top] || TOPS.tee, tc = L.topc || top.c, sleeve = top.sleeve, sc = top.sleevec ? top.sleevec(L) : tc;
+    const bot = BOTTOMS[L.bottoms] || BOTTOMS.jeans, bc = L.botc || bot.c, hip = hw - 5;
+    let o = "";
+    // legs and bottoms
+    o += bot.draw(hip, bc, skin, s);
+    // shoes
+    o += (SHOES[L.shoes] || SHOES.trainers).draw(L.shoec || "#E5484D", s);
+    // arms: drawn behind the body
+    const arm = sd => { const sx = 100 + sd * (hw + 3), ang = sd * 7, end = sleeve === "short" ? 200 : 236;
+      return `<g transform="rotate(${ang} ${sx} 168)"><rect x="${sx - 10}" y="164" width="20" height="76" rx="10" fill="${skin}" ${s}/>`
+        + `<path d="M${sx - 10},${end} V174 a10,10 0 0 1 20,0 V${end} Z" fill="${sc}" ${s}/>${sleeve === "long" ? `<rect x="${sx - 11}" y="${end - 7}" width="22" height="8" rx="3" fill="${mix(sc, -.15)}" ${st(2.4)}/>` : ""}`
+        + `<circle cx="${sx}" cy="246" r="11.5" fill="${skin}" ${s}/></g>`; };
+    o += arm(-1) + arm(1);
+    if (top.behind) o += top.behind(hw, tc, s);
+    // neck
+    o += `<rect x="87" y="140" width="26" height="30" fill="${skin}" ${s}/><ellipse cx="100" cy="154" rx="14" ry="6" fill="${skinD}"/>`;
+    // torso
+    const torso = `M${100 - hw + 12},160 Q${100 - hw},162 ${100 - hw},178 L${100 - hw + 4},252 Q100,256 ${100 + hw - 4},252 L${100 + hw},178 Q${100 + hw},162 ${100 + hw - 12},160 Z`;
+    o += `<path d="${torso}" fill="${tc}" ${s}/>` + top.draw(hw, tc, s, L);
+    return o;
+  }
+  const TOPS = {
+    tee: { name: "T-shirt", sleeve: "short", c: "#2F80ED", draw: (hw, c) => `<path d="M88,161 Q100,172 112,161" fill="none" ${st(3)}/>` },
+    polo: { name: "Polo", sleeve: "short", c: "#2D9C6B", draw: (hw, c) => `<path d="M86,160 L100,176 L114,160 L108,157 L100,166 L92,157 Z" fill="${mix(c, .15)}" ${st(2.6)}/><path d="M100,166 V188" ${st(2.4)}/><circle cx="100" cy="174" r="1.8" fill="${INK}"/><circle cx="100" cy="182" r="1.8" fill="${INK}"/>` },
+    shirt: { name: "Shirt and tie", sleeve: "long", c: "#FFFFFF", draw: (hw, c, s, L) => `<path d="M100,168 L95,174 L100,230 L105,174 Z" fill="${L.tiec || "#E5484D"}" ${st(2.6)}/><path d="M96,166 L104,166 L102,172 L98,172 Z" fill="${L.tiec || "#E5484D"}" ${st(2.4)}/><path d="M86,159 L98,172 L94,176 L82,164 Z M114,159 L102,172 L106,176 L118,164 Z" fill="${mix(c, -.05)}" ${st(2.6)}/>` },
+    hoodie: { name: "Hoodie", sleeve: "long", c: "#4F4F4F",
+      behind: (hw, c, s) => `<path d="M72,166 C70,140 130,140 128,166 Q100,176 72,166 Z" fill="${mix(c, -.15)}" ${s}/>`,
+      draw: (hw, c) => `<path d="M88,161 Q100,176 112,161" fill="none" ${st(3)}/><path d="M94,170 V196 M106,170 V196" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M${100 - hw + 14},222 Q100,212 ${100 + hw - 14},222 L${100 + hw - 10},246 L${100 - hw + 10},246 Z" fill="${mix(c, -.08)}" ${st(2.6)}/><rect x="${100 - hw + 4}" y="244" width="${hw * 2 - 8}" height="9" rx="4" fill="${mix(c, -.15)}" ${st(2.4)}/>` },
+    jumper: { name: "Jumper", sleeve: "long", c: "#8B5E3C", draw: (hw, c) => `<path d="M86,159 Q100,174 114,159" fill="none" stroke="${mix(c, -.2)}" stroke-width="8"/><path d="M86,159 Q100,174 114,159" fill="none" ${st(2.6)}/><path d="M${100 - hw + 2},200 H${100 + hw - 2}" stroke="${mix(c, .25)}" stroke-width="7"/><rect x="${100 - hw + 4}" y="244" width="${hw * 2 - 8}" height="9" rx="4" fill="${mix(c, -.15)}" ${st(2.4)}/>` },
+    hivis: { name: "Hi-vis", sleeve: "short", c: "#1F3A93", draw: (hw, c, s, L) => { const v = L.vestc || "#FF8A1E"; return `<path d="M${100 - hw + 6},166 L92,162 L96,252 L${100 - hw + 6},252 Z M${100 + hw - 6},166 L108,162 L104,252 L${100 + hw - 6},252 Z" fill="${v}" ${st(2.8)}/><path d="M${100 - hw + 5},206 H95 M${100 - hw + 5},230 H96 M105,206 H${100 + hw - 5} M104,230 H${100 + hw - 5}" stroke="#D9DEE6" stroke-width="6"/><path d="M${100 - hw + 5},206 H95 M${100 - hw + 5},230 H96 M105,206 H${100 + hw - 5} M104,230 H${100 + hw - 5}" stroke="${INK}" stroke-width="1" stroke-dasharray="0" opacity=".25"/>`; } } };
+  const BOTTOMS = {
+    jeans: { name: "Jeans", c: "#3C5A9A", draw: (hip, c, skin, s) => `<path d="M${100 - hip},246 L${100 - hip - 2},296 L97,296 L100,262 L103,296 L${100 + hip + 2},296 L${100 + hip},246 Z" fill="${c}" ${s}/><path d="M${100 - hip + 8},254 V290 M${100 + hip - 8},254 V290" stroke="${mix(c, .25)}" stroke-width="2" stroke-dasharray="4 4"/>` },
+    chinos: { name: "Chinos", c: "#C9A46B", draw: (hip, c, skin, s) => `<path d="M${100 - hip},246 L${100 - hip - 2},296 L97,296 L100,262 L103,296 L${100 + hip + 2},296 L${100 + hip},246 Z" fill="${c}" ${s}/><path d="M${100 - hip / 2},258 V294 M${100 + hip / 2},258 V294" stroke="${mix(c, -.2)}" stroke-width="2"/>` },
+    joggers: { name: "Joggers", c: "#6B6F7A", draw: (hip, c, skin, s) => `<path d="M${100 - hip},246 L${100 - hip - 2},290 L97,290 L100,262 L103,290 L${100 + hip + 2},290 L${100 + hip},246 Z" fill="${c}" ${s}/><rect x="${100 - hip - 3}" y="286" width="${hip + 1}" height="9" rx="4" fill="${mix(c, -.2)}" ${st(2.4)}/><rect x="${102}" y="286" width="${hip + 1}" height="9" rx="4" fill="${mix(c, -.2)}" ${st(2.4)}/><path d="M${100 - hip + 3},250 V286 M${100 + hip - 3},250 V286" stroke="#fff" stroke-width="2.4"/>` },
+    shorts: { name: "Shorts", c: "#C9A46B", draw: (hip, c, skin, s) => `<rect x="${100 - hip + 6}" y="262" width="${hip - 8}" height="34" fill="${skin}" ${s}/><rect x="102" y="262" width="${hip - 8}" height="34" fill="${skin}" ${s}/><path d="M${100 - hip},246 L${100 - hip - 3},274 L98,274 L100,262 L102,274 L${100 + hip + 3},274 L${100 + hip},246 Z" fill="${c}" ${s}/>` },
+    skirt: { name: "Skirt", c: "#1E1E24", draw: (hip, c, skin, s) => `<rect x="${100 - hip + 8}" y="262" width="${hip - 10}" height="34" fill="${skin}" ${s}/><rect x="102" y="262" width="${hip - 10}" height="34" fill="${skin}" ${s}/><path d="M${100 - hip},246 L${100 - hip - 10},280 Q100,286 ${100 + hip + 10},280 L${100 + hip},246 Z" fill="${c}" ${s}/>` } };
+  const SHOES = {
+    trainers: { name: "Trainers", draw: (c, s) => [-1, 1].map(sd => `<path d="M${100 + sd * 4},292 L${100 + sd * 4},304 Q${100 + sd * 4},309 ${100 + sd * 12},309 L${100 + sd * 38},309 Q${100 + sd * 44},309 ${100 + sd * 42},302 Q${100 + sd * 40},292 ${100 + sd * 26},290 Z" fill="#fff" ${s}/><path d="M${100 + sd * 12},300 Q${100 + sd * 24},294 ${100 + sd * 36},300" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><path d="M${100 + sd * 5},305 H${100 + sd * 41}" stroke="${INK}" stroke-width="1.6"/>`).join("") },
+    boots: { name: "Work boots", draw: (c, s) => [-1, 1].map(sd => `<path d="M${100 + sd * 4},284 L${100 + sd * 4},305 Q${100 + sd * 4},310 ${100 + sd * 12},310 L${100 + sd * 38},310 Q${100 + sd * 45},310 ${100 + sd * 43},301 Q${100 + sd * 40},294 ${100 + sd * 30},293 L${100 + sd * 30},284 Z" fill="#8B5A2B" ${s}/><path d="M${100 + sd * 4},305 H${100 + sd * 43}" stroke="${INK}" stroke-width="5"/><path d="M${100 + sd * 12},288 h${sd * 12} M${100 + sd * 12},294 h${sd * 12}" stroke="#F2C94C" stroke-width="2"/>`).join("") },
+    smart: { name: "Smart shoes", draw: (c, s) => [-1, 1].map(sd => `<path d="M${100 + sd * 4},294 L${100 + sd * 4},305 Q${100 + sd * 4},309 ${100 + sd * 12},309 L${100 + sd * 40},309 Q${100 + sd * 46},308 ${100 + sd * 42},301 Q${100 + sd * 36},294 ${100 + sd * 24},293 Z" fill="#1E1E24" ${s}/><path d="M${100 + sd * 24},298 q${sd * 6},-2 ${sd * 10},1" stroke="#fff" stroke-opacity=".6" stroke-width="2.4" stroke-linecap="round" fill="none"/>`).join("") },
+    hightops: { name: "High-tops", draw: (c, s) => [-1, 1].map(sd => `<path d="M${100 + sd * 4},282 L${100 + sd * 4},305 Q${100 + sd * 4},309 ${100 + sd * 12},309 L${100 + sd * 38},309 Q${100 + sd * 44},309 ${100 + sd * 42},301 Q${100 + sd * 40},293 ${100 + sd * 28},291 L${100 + sd * 28},282 Z" fill="${c}" ${s}/><path d="M${100 + sd * 28},300 Q${100 + sd * 36},298 ${100 + sd * 42},303 L${100 + sd * 42},309 L${100 + sd * 28},309 Z" fill="#fff" ${st(2.4)}/><path d="M${100 + sd * 4},305 H${100 + sd * 42}" stroke="${INK}" stroke-width="2"/><path d="M${100 + sd * 10},287 h${sd * 12} M${100 + sd * 10},292 h${sd * 12}" stroke="#fff" stroke-width="2"/>`).join("") } };
+
+  /* ---------- the whole character ---------- */
+  const CROPS = { full: "-6 -24 212 344", head: "10 -2 180 180", bust: "4 0 192 232", body: "0 140 200 180" };
+  function svg(look, o = {}) {
+    const L = Object.assign({}, DEFAULT, look || {}), mood = o.mood || "happy";
+    const [rx, ry] = HEADS[L.head] || HEADS.round, h = { cx: 100, cy: 96, rx, ry, kind: L.head };
+    const skin = SKINS[L.skin] || SKINS[2], hc = HAIRC[L.hairc] || HAIRC.brown, hatOn = L.hat !== "none";
+    const s = st();
+    let g = hairBack(L, h, hc) + body(L, mood);
+    // ears and head
+    g += [-1, 1].map(sd => `<ellipse cx="${100 + sd * (rx - 2)}" cy="${h.cy + 6}" rx="9" ry="13" fill="${skin}" ${s}/><path d="M${100 + sd * (rx + 1)},${h.cy + 1} q${sd * 3},5 0,10" fill="none" stroke="${mix(skin, -.25)}" stroke-width="2.4" stroke-linecap="round"/>`).join("");
+    g += `<g fill="${skin}" ${s}>${headShape(h)}</g>`;
+    g += facialHair(L, h, hc, "under") + face(L, h, mood, skin) + mouth(h, mood) + facialHair(L, h, hc, "over");
+    g += hairFront(L, h, hc, hatOn) + glasses(L, h) + hat(L, h);
+    const vb = CROPS[o.crop || "full"] || CROPS.full;
+    return `<svg class="${o.cls || "chr"}" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${g}</svg>`;
+  }
+
+  /* ---------- what the creator offers ---------- */
+  const OPT = {
+    head: Object.keys(HEADS), eyes: ["round", "wide", "narrow", "sleepy", "dot"], brows: ["soft", "thick", "thin", "angry"], nose: ["button", "bulb", "pointy", "long", "none"],
+    hair: ["short", "buzz", "slick", "quiff", "spiky", "curly", "afro", "long", "bob", "ponytail", "bun", "mohawk", "emo", "mullet", "receding", "bald"],
+    facial: ["none", "stubble", "moustache", "goatee", "beard", "handlebar"], glasses: ["none", "round", "square", "thick", "shades"],
+    hat: ["none", "beanie", "cap", "backcap", "hardhat", "bucket"], top: Object.keys(TOPS), bottoms: Object.keys(BOTTOMS), shoes: Object.keys(SHOES), build: Object.keys(BUILDS) };
+  const NAMES = { round: "Round", oval: "Oval", wide: "Wide", square: "Square", long: "Long", wide_e: "Wide", narrow: "Narrow", sleepy: "Sleepy", dot: "Dots", soft: "Soft", thick: "Thick", thin: "Thin", angry: "Fierce",
+    button: "Button", bulb: "Bulb", pointy: "Pointy", none: "None", short: "Side part", buzz: "Buzz cut", slick: "Slicked back", quiff: "Quiff", spiky: "Spiky", curly: "Curly", afro: "Afro", bob: "Bob", ponytail: "Ponytail",
+    bun: "Bun", mohawk: "Mohawk", emo: "Emo fringe", mullet: "Mullet", receding: "Receding", bald: "Bald", stubble: "Stubble", moustache: "Moustache", goatee: "Goatee", beard: "Beard", handlebar: "Handlebar",
+    square_g: "Square", thick_g: "Thick frames", shades: "Shades", beanie: "Beanie", cap: "Cap", backcap: "Cap backwards", hardhat: "Hard hat", bucket: "Bucket hat",
+    slim: "Slim", average: "Average", broad: "Broad" };
+  const label = (cat, v) => cat === "eyes" && v === "wide" ? "Wide" : cat === "glasses" && v === "square" ? "Square" : cat === "glasses" && v === "thick" ? "Thick frames" : cat === "glasses" && v === "round" ? "Round" : cat === "top" ? TOPS[v].name : cat === "bottoms" ? BOTTOMS[v].name : cat === "shoes" ? SHOES[v].name : (NAMES[v] || v);
+  function random() {
+    const p = a => a[Math.floor(Math.random() * a.length)], hairs = Object.keys(HAIRC).slice(0, 9);
+    return { head: p(OPT.head), skin: Math.floor(Math.random() * SKINS.length), eyes: p(OPT.eyes), brows: p(OPT.brows), nose: p(OPT.nose), blush: Math.random() < .3,
+      hair: p(OPT.hair), hairc: Math.random() < .12 ? p(Object.keys(HAIRC).slice(9)) : p(hairs), facial: Math.random() < .55 ? "none" : p(OPT.facial.slice(1)), glasses: Math.random() < .6 ? "none" : p(OPT.glasses.slice(1)),
+      hat: Math.random() < .65 ? "none" : p(OPT.hat.slice(1)), hatc: p(CLOTH), top: p(OPT.top), topc: p(CLOTH), tiec: p(CLOTH), vestc: p(["#FF8A1E", "#E8F04A"]), bottoms: p(OPT.bottoms), botc: null, shoes: p(OPT.shoes), shoec: p(CLOTH), build: p(OPT.build) };
+  }
+  return { svg, SKINS, HAIRC, CLOTH, OPT, TOPS, BOTTOMS, SHOES, DEFAULT, label, random, mix };
+})();
+
+</script>
+<script>/* The CI Game app (the phone version on GitHub): your character and username, the creator, a cameo on the main menu, backup and restore.
+   Loaded after the game, so it hooks into the game's own functions rather than changing them. */
+(() => {
+  const PKEY = "ci-app-profile-v1";
+  const load = () => { try { const j = JSON.parse(localStorage.getItem(PKEY) || "null"); return j && j.look ? j : null; } catch (e) { return null; } };
+  const saveP = p => { try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch (e) {} };
+  let ME = load();
+  window.appName = () => ME && ME.name ? ME.name : "";
+  window.appMe = () => ME;
+  const e$ = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ---------- the creator ---------- */
+  const TABS = [
+    ["face", "Face", [["skin", "Skin", "swatch"], ["head", "Head shape", "head"], ["eyes", "Eyes", "head"], ["brows", "Eyebrows", "head"], ["nose", "Nose", "head"], ["blush", "Rosy cheeks", "head"]]],
+    ["hair", "Hair", [["hair", "Style", "head"], ["hairc", "Colour", "swatch"], ["facial", "Facial hair", "head"]]],
+    ["clothes", "Clothes", [["top", "Top", "body"], ["topc", "Top colour", "swatch"], ["bottoms", "Bottoms", "body"], ["botc", "Bottoms colour", "swatch"], ["shoes", "Shoes", "body"], ["shoec", "Shoe colour", "swatch"], ["build", "Build", "full"]]],
+    ["extras", "Extras", [["glasses", "Glasses", "head"], ["hat", "Hat", "head"], ["hatc", "Hat colour", "swatch"]]]];
+  const MOODS = ["happy", "smug", "neutral", "shock", "grimace", "worried"];
+  let CC = null;
+  function options(key) {
+    if (key === "skin") return CH.SKINS.map((c, i) => [i, c]);
+    if (key === "hairc") return Object.entries(CH.HAIRC).map(([k, c]) => [k, c]);
+    if (key === "blush") return [[false, "None"], [true, "Rosy"]];
+    if (["topc", "botc", "shoec", "hatc"].includes(key)) return CH.CLOTH.map(c => [c, c]);
+    return (CH.OPT[key] || []).map(v => [v, CH.label(key, v)]);
+  }
+  const current = (L, key) => key === "botc" ? (L.botc || (CH.BOTTOMS[L.bottoms] || {}).c) : L[key];
+  function sectionHtml(L, [key, title, kind]) {
+    if (key === "hatc" && L.hat === "none") return "";
+    const cur = current(L, key);
+    if (kind === "swatch") return `<section class="cc-sec"><h3>${title}</h3><div class="cc-sw">${options(key).map(([v, c]) => `<button class="sw ${String(v) === String(cur) ? "on" : ""}" style="--c:${c}" data-cc="${key}" data-v="${e$(v)}" aria-label="${title} ${e$(v)}" aria-pressed="${String(v) === String(cur)}"></button>`).join("")}</div></section>`;
+    const crop = kind === "head" ? "head" : kind === "body" ? "body" : "full";
+    return `<section class="cc-sec"><h3>${title}</h3><div class="cc-tiles ${crop}">${options(key).map(([v, lab]) => { const look = Object.assign({}, L, { [key]: v }); if (key === "bottoms") look.botc = null;
+      return `<button class="tile ${String(v) === String(cur) ? "on" : ""}" data-cc="${key}" data-v="${e$(v)}" aria-pressed="${String(v) === String(cur)}">${CH.svg(look, { crop, mood: "happy" })}<span>${e$(lab)}</span></button>`; }).join("")}</div></section>`;
+  }
+  function draw(keepScroll) {
+    const el = document.getElementById("cc"); if (!el || !CC) return;
+    const tab = TABS.find(t => t[0] === CC.tab) || TABS[0], body = el.querySelector(".cc-body"), y = body ? body.scrollTop : 0;
+    el.querySelector(".cc-pv").innerHTML = CH.svg(CC.look, { mood: MOODS[CC.mood % MOODS.length] });
+    el.querySelector(".cc-tabs").innerHTML = TABS.map(([k, l]) => `<button data-cctab="${k}" class="${k === tab[0] ? "on" : ""}" aria-pressed="${k === tab[0]}">${l}</button>`).join("");
+    el.querySelector(".cc-body").innerHTML = tab[2].map(s => sectionHtml(CC.look, s)).join("");
+    if (keepScroll) el.querySelector(".cc-body").scrollTop = y;
+  }
+  window.openCreator = function (first) {
+    CC = { look: Object.assign({}, CH.DEFAULT, ME ? ME.look : Object.assign(CH.random(), { hat: "none", glasses: "none" })), tab: "face", mood: 0, first: !!first };
+    let el = document.getElementById("cc"); if (el) el.remove();
+    el = document.createElement("div"); el.id = "cc"; el.className = "cc"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Make your character");
+    el.innerHTML = `<header class="cc-top"><h2>${first ? "Make your character" : "Your character"}</h2>${first ? "" : `<button class="cc-x" data-ccact="cancel" aria-label="Close without saving">✕</button>`}</header>
+      <div class="cc-main"><div class="cc-left"><button class="cc-pv" data-ccact="mood" aria-label="Your character: tap to change the face"></button>
+        <div class="cc-namebox"><label for="cc-name">Username</label><input id="cc-name" maxlength="16" autocomplete="off" placeholder="What do we call you?" value="${e$(ME ? ME.name : "")}"></div></div>
+      <div class="cc-right"><nav class="cc-tabs" aria-label="Parts"></nav><div class="cc-body"></div></div></div>
+      <footer class="cc-foot"><button class="cc-btn ghost" data-ccact="random">🎲 Randomise</button><button class="cc-btn" data-ccact="save">${first ? "Let's go" : "Save"}</button></footer>`;
+    document.body.appendChild(el); draw();
+    if (first) setTimeout(() => { const i = document.getElementById("cc-name"); if (i && !("ontouchstart" in window)) i.focus(); }, 300);
+  };
+  function closeCreator() { const el = document.getElementById("cc"); if (el) el.remove(); CC = null; }
+  document.addEventListener("click", ev => {
+    const el = document.getElementById("cc"); if (!el || !el.contains(ev.target)) return;
+    const b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.cctab) { CC.tab = b.dataset.cctab; draw(); el.querySelector(".cc-body").scrollTop = 0; return; }
+    if (b.dataset.cc) { const k = b.dataset.cc; let v = b.dataset.v; if (k === "skin") v = +v; if (k === "blush") v = v === "true";
+      CC.look[k] = v; if (k === "bottoms") CC.look.botc = null; if (k === "hat" && v !== "none" && !CC.look.hatc) CC.look.hatc = "#E5484D"; draw(true); try { sfx("click"); } catch (e) {} return; }
+    const a = b.dataset.ccact;
+    if (a === "mood") { CC.mood++; draw(true); return; }
+    if (a === "random") { CC.look = Object.assign({}, CH.DEFAULT, CH.random()); draw(true); return; }
+    if (a === "cancel") { closeCreator(); return; }
+    if (a === "save") {
+      const inp = document.getElementById("cc-name"), name = (inp.value || "").trim().replace(/\s+/g, " ").slice(0, 16);
+      if (!name) { inp.classList.add("bad"); inp.focus(); inp.placeholder = "Pick a username first"; return; }
+      ME = { name, look: CC.look, created: (ME && ME.created) || Date.now(), v: 1 }; saveP(ME); closeCreator();
+      if (typeof HOME !== "undefined" && HOME.on) showHome(HOME.mode === "play" ? "menu" : HOME.mode); else cameo();
+    }
+  });
+  document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target && ev.target.id === "cc-name") { ev.preventDefault(); const b = document.querySelector('#cc [data-ccact="save"]'); if (b) b.click(); } }, true);
+
+  /* ---------- your character on the main menu ---------- */
+  const HELLO = [n => `Alright, ${n}?`, n => `Morning, ${n}.`, n => `Ready, ${n}?`, n => `Let's fix something, ${n}.`, n => `${n}! Kettle's on.`, n => `Go on then, ${n}.`];
+  function cameo() {
+    const home = document.getElementById("home"); if (!home || home.hidden || !ME) return;
+    let c = home.querySelector(".me-stand"); if (c) c.remove();
+    const h = new Date().getHours(), lines = HELLO.filter((f, i) => i !== 1 || h < 12);
+    c = document.createElement("button"); c.className = "me-stand"; c.setAttribute("aria-label", `${ME.name}: change your character`);
+    c.innerHTML = `<span class="me-say">${e$(lines[Math.floor(Math.random() * lines.length)](ME.name))}</span>${CH.svg(ME.look, { mood: "happy" })}<span class="me-tag">${e$(ME.name)}</span>`;
+    c.addEventListener("click", ev => { ev.stopPropagation(); openCreator(false); });
+    home.appendChild(c);
+  }
+  const _showHome = window.showHome;
+  if (typeof _showHome === "function") window.showHome = function () { const r = _showHome.apply(this, arguments); try { cameo(); } catch (e) {} return r; };
+
+  /* ---------- backup and restore, in Settings ---------- */
+  const KEYS = () => { const out = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && (k.startsWith("ci-game-web") || k.startsWith("ci-app-"))) out[k] = localStorage.getItem(k); } } catch (e) {} return out; };
+  const toCode = () => btoa(unescape(encodeURIComponent(JSON.stringify({ app: "ci-game", v: 1, at: new Date().toISOString(), data: KEYS() }))));
+  function restore(text) {
+    let j = null; text = String(text || "").trim();
+    try { j = JSON.parse(text); } catch (e) { try { j = JSON.parse(decodeURIComponent(escape(atob(text)))); } catch (e2) {} }
+    if (!j || j.app !== "ci-game" || !j.data) return false;
+    Object.entries(j.data).forEach(([k, v]) => { if (k.startsWith("ci-game-web") || k.startsWith("ci-app-")) try { localStorage.setItem(k, v); } catch (e) {} });
+    return true;
+  }
+  async function backup() {
+    const code = toCode(), name = `ci-game-backup-${new Date().toISOString().slice(0, 10)}.txt`;
+    try { const file = new File([code], name, { type: "text/plain" }); if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "CI Game backup" }); return "Shared. Save it somewhere safe, like Files or your email."; } } catch (e) { if (e && e.name === "AbortError") return ""; }
+    try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([code], { type: "text/plain" })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return "Backup file downloaded."; } catch (e) {}
+    return "";
+  }
+  function meSection() {
+    return `<section class="me-set"><h3>You</h3><div class="me-row"><div class="me-av">${ME ? CH.svg(ME.look, { crop: "head" }) : ""}</div><div><b>${e$(ME ? ME.name : "No character yet")}</b><div class="chips"><button class="chip" data-act="me-edit">✏️ Change your character</button></div></div></div>
+      <div class="field"><span class="lab">Back up your character, progress and settings, then restore them on a new phone or after clearing your browser.</span>
+      <div class="chips"><button class="chip" data-act="me-backup">💾 Back up</button><button class="chip" data-act="me-copy">📋 Copy as text</button><label class="chip me-file">📂 Restore from file<input type="file" id="me-file" accept=".txt,.json,text/plain,application/json" hidden></label><button class="chip" data-act="me-paste">📥 Paste to restore</button></div>
+      <div id="me-msg" class="note" hidden></div><textarea id="me-text" class="me-text" rows="3" placeholder="Paste your backup text here" hidden></textarea></div></section>`;
+  }
+  const msg = t => { const m = document.getElementById("me-msg"); if (m) { m.hidden = !t; m.textContent = t || ""; } };
+  const _showSettings = window.showSettings;
+  if (typeof _showSettings === "function") window.showSettings = function () { const r = _showSettings.apply(this, arguments);
+    try { const g = document.querySelector("#ov .set-grid"); if (g) g.insertAdjacentHTML("afterbegin", meSection()); } catch (e) {} return r; };
+  if (typeof SET_ACTS === "object") Object.assign(SET_ACTS, {
+    "me-edit": () => { closeOv(); openCreator(false); },
+    "me-backup": async () => { const t = await backup(); if (t) msg(t); },
+    "me-copy": () => { const code = toCode(); try { navigator.clipboard.writeText(code).then(() => msg("Copied. Paste it somewhere safe, like a note or an email to yourself."), () => { const ta = document.getElementById("me-text"); ta.hidden = false; ta.value = code; ta.select(); msg("Copy the text in the box."); }); } catch (e) { const ta = document.getElementById("me-text"); ta.hidden = false; ta.value = code; msg("Copy the text in the box."); } },
+    "me-paste": () => { const ta = document.getElementById("me-text"); if (ta.hidden) { ta.hidden = false; ta.value = ""; ta.focus(); msg("Paste your backup in the box, then tap Paste to restore again."); return; }
+      if (restore(ta.value)) { msg("Restored. Reloading…"); setTimeout(() => location.reload(), 700); } else msg("That doesn't look like a CI Game backup."); } });
+  document.addEventListener("change", ev => { if (ev.target && ev.target.id === "me-file" && ev.target.files[0]) { const r = new FileReader(); r.onload = () => { if (restore(r.result)) { msg("Restored. Reloading…"); setTimeout(() => location.reload(), 700); } else msg("That file isn't a CI Game backup."); }; r.readAsText(ev.target.files[0]); } });
+
+  /* ---------- first run ---------- */
+  const firstRun = () => { if (!ME) openCreator(true); else cameo(); };
+  if (document.readyState === "complete") setTimeout(firstRun, 400); else addEventListener("load", () => setTimeout(firstRun, 400));
+})();
+
 </script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
