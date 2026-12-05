@@ -8,7 +8,7 @@ import java.net.URL
 /** Checks the game's GitHub releases for a newer build of the app and downloads it. The repo is public, so no token. */
 object Updater {
 
-    const val REPO = "russjcoles-hue/ci"
+    const val REPO = "russjcoles-hue/CI"
 
     class Release(val version: String, val notes: String, val assetUrl: String)
 
