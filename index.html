@@ -10131,6 +10131,11 @@ const CH = (() => {
 
   /* ---------- patch notes: what changed in each update, biggest first ---------- */
   const PATCH = [
+    { v: "0.4", date: "5 December 2026", title: "Android app",
+      sum: "The CI Game now comes as an Android app as well as the web version. It works with no signal and keeps itself up to date: when there's a new version it asks, you tap Update, and Android installs it over the top.",
+      major: ["New: Android app. Install it once from the GitHub release page; after that it checks for new versions each time it opens.", "New: the whole game ships inside the app, fonts included, so it works with no signal."],
+      minor: ["New: Back closes whatever's open, then goes to the main menu, then leaves the app.", "New: backups and other files you save land in Downloads/CI Game on your phone.", "New: the patch notes in the app have a Check for updates button and show the app's version."],
+      small: ["Note: the app keeps its own save, separate from the web version. To bring your progress across, use Settings, Copy as text in the web version, then Paste to restore in the app.", "Change: the app icon matches the home-screen one."] },
     { v: "0.3", date: "3 December 2026", title: "Career mode",
       sum: "Career mode is here: four belts from White to Black, each with four missions and a belt exam. Stars earn coins and skill points, and skills give you a small edge in your games.",
       major: ["New: Career mode, with White, Yellow, Green and Black belts, 16 missions and 4 belt exams.", "New: every mission has three goals. The first passes it; the other two are extra stars you can go back for.",
