@@ -27,6 +27,28 @@ android {
         }
     }
 
+    // Two apps from one project: the CI Game and Chess Coach. Each has its own id, name, icon, colours and web files
+    // (src/ci, src/chess), and checks its own releases (tags v1.2.3 and chess-v1.2.3).
+    flavorDimensions += "game"
+    productFlavors {
+        create("ci") {
+            dimension = "game"
+            applicationId = "uk.russ.cigame"
+            resValue("string", "app_name", "CI Game")
+            buildConfigField("String", "TAG_PREFIX", "\"v\"")
+        }
+        create("chess") {
+            dimension = "game"
+            applicationId = "uk.russ.chesscoach"
+            resValue("string", "app_name", "Chess Coach")
+            buildConfigField("String", "TAG_PREFIX", "\"chess-v\"")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

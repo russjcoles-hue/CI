@@ -1,0 +1,63 @@
+name: Build the Chess Coach Android app
+
+# Every change to Chess Coach (or the app) builds a new APK and publishes it as a GitHub release tagged chess-v….
+# These releases are never marked "latest": that stays the CI Game's, which older CI Game apps rely on.
+# The app checks for its newest chess-v release when it opens and offers the update.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "chess/**"
+      - "android/**"
+      - "!android/app/src/ci/**"
+      - .github/workflows/chess.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-chess
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Check the rules, lessons and puzzles
+        run: node chess/tests/engine.test.js && node chess/tests/content.test.js > /dev/null
+
+      - name: Put the game inside the app
+        id: web
+        run: python3 android/bundle_web.py --app chess --run "${{ github.run_number }}"
+
+      - name: Build the APK
+        working-directory: android
+        run: gradle assembleChessDebug --no-daemon --stacktrace -PappVersion="${{ steps.web.outputs.version }}" -PappCode="${{ steps.web.outputs.code }}"
+
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/chess/debug/app-chess-debug.apk Chess-Coach.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chess-Coach-v${{ steps.web.outputs.version }}
+          path: Chess-Coach.apk
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.web.outputs.version }}
+        run: |
+          gh release delete "chess-v$VER" --cleanup-tag -y || true
+          gh release create "chess-v$VER" Chess-Coach.apk --title "Chess Coach v$VER" --notes-file android/notes.md --target "${{ github.sha }}" --latest=false

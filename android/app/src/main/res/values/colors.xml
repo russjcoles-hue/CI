@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="navy">#141B3A</color>
+    <!-- each app sets its own in src/<app>/res/values/colors.xml -->
+    <color name="bg">#141B3A</color>
+    <color name="accent">#B4F03C</color>
 </resources>

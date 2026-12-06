@@ -1,4 +1,4 @@
-name: Build the Android app
+name: Build the CI Game Android app
 
 # Every change to the game (or the app) builds a new APK and publishes it as a GitHub release.
 # The app checks the latest release when it opens and offers the update.
@@ -8,6 +8,7 @@ on:
     paths:
       - index.html
       - "android/**"
+      - "!android/app/src/chess/**"
       - .github/workflows/android.yml
   workflow_dispatch:
 
@@ -35,14 +36,14 @@ jobs:
 
       - name: Put the game inside the app
         id: web
-        run: python3 android/bundle_web.py --run "${{ github.run_number }}"
+        run: python3 android/bundle_web.py --app ci --run "${{ github.run_number }}"
 
       - name: Build the APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon --stacktrace -PappVersion="${{ steps.web.outputs.version }}" -PappCode="${{ steps.web.outputs.code }}"
+        run: gradle assembleCiDebug --no-daemon --stacktrace -PappVersion="${{ steps.web.outputs.version }}" -PappCode="${{ steps.web.outputs.code }}"
 
       - name: Name the APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk CI-Game.apk
+        run: cp android/app/build/outputs/apk/ci/debug/app-ci-debug.apk CI-Game.apk
 
       - uses: actions/upload-artifact@v4
         with:

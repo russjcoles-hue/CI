@@ -21,4 +21,18 @@ When the app opens it checks the latest release and offers the update.
 The app is a small WebView wrapper in `android/`: the game ships inside it, fonts included, so it works with no signal.
 The signing key in `android/` is fixed so each build installs over the last one.
 
+## Chess Coach
+
+A second app in the same repo, in `chess/`: a chess course for complete beginners (31 lessons), practice puzzles,
+and a computer opponent at four levels with coach helpers. Play it at
+[russjcoles-hue.github.io/CI/chess](https://russjcoles-hue.github.io/CI/chess/), or get the Android app from its
+newest `chess-v…` release on the [releases page](https://github.com/russjcoles-hue/CI/releases).
+
+- `chess/js/engine.js` has the rules and the computer; `lessons.js` and `puzzles.js` hold the course;
+  `notes.js` holds the patch notes (the newest entry sets the app's version).
+- `node chess/tests/engine.test.js` checks the rules against known move counts, and
+  `node chess/tests/content.test.js` checks every lesson position and puzzle.
+- Both Android apps come from the one project in `android/` as two flavours (`ci` and `chess`).
+  Chess Coach releases are tagged `chess-v…` and never marked latest, so they don't get mixed up with the CI Game's.
+
 This is the generic version, with no company content. It's built from the main CI Game source by `build_app.py`.

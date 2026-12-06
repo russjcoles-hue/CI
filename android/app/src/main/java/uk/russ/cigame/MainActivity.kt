@@ -27,7 +27,8 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import kotlin.concurrent.thread
 
-/** The CI Game in a WebView. The game ships inside the app, so it works with no signal; new versions come from GitHub releases. */
+/** A web game in a WebView (the CI Game or Chess Coach, depending on the build). The game ships inside the app, so it
+    works with no signal; new versions come from GitHub releases. */
 class MainActivity : Activity() {
 
     companion object {
@@ -39,6 +40,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var filePick: ValueCallback<Array<Uri>>? = null
     private var pendingUpdate: Updater.Release? = null
+    private val appName: String by lazy { getString(R.string.app_name) }
     private val appVersion: String by lazy {
         try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
@@ -51,7 +53,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         web = WebView(this)
-        web.setBackgroundColor(0xFF141B3A.toInt())
+        web.setBackgroundColor(getColor(R.color.bg))
         setContentView(web)
 
         // Serves the game from the app's own files at a proper https address, so saves and storage behave as they do on the web.
@@ -171,7 +173,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 try {
                     val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("CI Game", text))
+                    cm.setPrimaryClip(ClipData.newPlainText(appName, text))
                 } catch (e: Exception) {
                     toast("Couldn't copy: " + (e.message ?: e.toString()))
                 }
@@ -201,15 +203,15 @@ class MainActivity : Activity() {
     private fun saveDownload(name: String, mime: String, base64: String) {
         try {
             val bytes = Base64.decode(base64, Base64.DEFAULT)
-            val safe = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "ci-game-file" }
+            val safe = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "file" }
             val values = ContentValues()
             values.put(MediaStore.MediaColumns.DISPLAY_NAME, safe)
             values.put(MediaStore.MediaColumns.MIME_TYPE, mime.ifBlank { "application/octet-stream" })
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/CI Game")
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/$appName")
             val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw RuntimeException("the phone wouldn't make the file")
             contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-            toast("Saved to Downloads/CI Game: $safe")
+            toast("Saved to Downloads/$appName: $safe")
         } catch (e: Exception) {
             toast("Couldn't save the file: " + (e.message ?: e.toString()))
         }
@@ -218,7 +220,7 @@ class MainActivity : Activity() {
     private fun printPage() {
         try {
             val pm = getSystemService(PRINT_SERVICE) as PrintManager
-            pm.print("CI Game", web.createPrintDocumentAdapter("CI Game"), null)
+            pm.print(appName, web.createPrintDocumentAdapter(appName), null)
         } catch (e: Exception) {
             toast("Couldn't print: " + (e.message ?: e.toString()))
         }
@@ -260,7 +262,7 @@ class MainActivity : Activity() {
 
     private fun offerUpdate(r: Updater.Release) {
         AlertDialog.Builder(this)
-            .setTitle("CI Game v" + r.version + " is ready")
+            .setTitle("$appName v" + r.version + " is ready")
             .setMessage("You have v$appVersion.\n\n" + (if (r.notes.isBlank()) "No notes for this version." else r.notes.trim()))
             .setPositiveButton("Update") { _, _ -> downloadUpdate(r) }
             .setNegativeButton("Later", null)
@@ -270,7 +272,7 @@ class MainActivity : Activity() {
     private fun downloadUpdate(r: Updater.Release) {
         if (!packageManager.canRequestPackageInstalls()) {
             pendingUpdate = r
-            toast("Allow the CI Game to install updates, then come back.")
+            toast("Allow $appName to install updates, then come back.")
             try {
                 startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             } catch (e: Exception) {
@@ -279,7 +281,7 @@ class MainActivity : Activity() {
             return
         }
         toast("Downloading v" + r.version + "…")
-        val dest = File(File(cacheDir, "updates"), "CI-Game.apk")
+        val dest = File(File(cacheDir, "updates"), "update.apk")
         thread {
             var error: String? = null
             try {
@@ -293,7 +295,7 @@ class MainActivity : Activity() {
                     toast("Download failed. $error")
                 } else {
                     try {
-                        val uri: Uri = FileProvider.getUriForFile(this, "uk.russ.cigame.files", dest)
+                        val uri: Uri = FileProvider.getUriForFile(this, "$packageName.files", dest)
                         val install = Intent(Intent.ACTION_VIEW)
                         install.setDataAndType(uri, "application/vnd.android.package-archive")
                         install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

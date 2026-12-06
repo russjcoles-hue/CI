@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Puts the web game inside the Android app before a build.
+"""Puts a web game inside its Android app before a build.
 
-Copies index.html and its icons into app/src/main/assets/www, downloads the Google Fonts it uses so the app works
-with no signal, and reads the newest entry of the in-game patch notes for the app's version and release notes.
+    python3 android/bundle_web.py --app ci --run 12      the CI Game (index.html and icons at the repo root)
+    python3 android/bundle_web.py --app chess --run 3    Chess Coach (the chess/ folder)
 
-    python3 android/bundle_web.py --run 12
-
-prints version=<patch version>.<run> and code=<run> (also to $GITHUB_OUTPUT) and writes android/notes.md.
+Copies the game into app/src/<app>/assets/www, downloads the Google Fonts it uses so the app works with no signal,
+and reads the newest entry of the game's patch notes for the app's version and release notes. Prints
+version=<patch version>.<run> and code=<run> (also to $GITHUB_OUTPUT) and writes android/notes.md.
 """
 import argparse, json, os, re, shutil, subprocess, sys, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-WWW = os.path.join(HERE, "app", "src", "main", "assets", "www")
+APPS = {
+    # where the game lives, which files to leave out, and which file holds `const PATCH = [`
+    "ci": {"src": ROOT, "only_top": True, "notes": "index.html"},
+    "chess": {"src": os.path.join(ROOT, "chess"), "only_top": False, "notes": os.path.join("js", "notes.js")},
+}
+WWW = None
 UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
 
 
@@ -49,7 +54,7 @@ def bundle_fonts(html):
 
 
 def newest_patch(html):
-    """The first entry of `const PATCH = [...]` in the page, read with node."""
+    """The first entry of `const PATCH = [...]` in the file, read with node."""
     start = html.index("const PATCH = [") + len("const PATCH = ")
     depth, i, quote = 0, start, None
     while True:
@@ -84,15 +89,23 @@ def notes(p):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--app", choices=sorted(APPS), default="ci")
     ap.add_argument("--run", type=int, default=0, help="the workflow run number, used as the build number")
     a = ap.parse_args()
+    app = APPS[a.app]
+    global WWW
+    WWW = os.path.join(HERE, "app", "src", a.app, "assets", "www")
 
     shutil.rmtree(WWW, ignore_errors=True)
-    os.makedirs(WWW)
-    html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
-    for f in os.listdir(ROOT):
-        if f.endswith(".png") or f == "manifest.webmanifest":
-            shutil.copy(os.path.join(ROOT, f), os.path.join(WWW, f))
+    src = app["src"]
+    if app["only_top"]:
+        os.makedirs(WWW)
+        for f in os.listdir(src):
+            if f.endswith(".png") or f in ("index.html", "manifest.webmanifest"):
+                shutil.copy(os.path.join(src, f), os.path.join(WWW, f))
+    else:
+        shutil.copytree(src, WWW, ignore=shutil.ignore_patterns("sw.js", "tests", ".*"))
+    html = open(os.path.join(WWW, "index.html"), encoding="utf-8").read()
     try:
         html = bundle_fonts(html)
     except Exception as e:  # no fonts is better than no app: the game falls back to the phone's own fonts
@@ -100,7 +113,7 @@ def main():
     with open(os.path.join(WWW, "index.html"), "w", encoding="utf-8") as f:
         f.write(html)
 
-    p = newest_patch(html)
+    p = newest_patch(open(os.path.join(src, app["notes"]), encoding="utf-8").read())
     version = f"{p['v']}.{a.run}"
     with open(os.path.join(HERE, "notes.md"), "w", encoding="utf-8") as f:
         f.write(notes(p))
