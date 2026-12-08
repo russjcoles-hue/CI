@@ -6,7 +6,8 @@
      drill   move your piece to every star / take every black piece (Black doesn't move), fewest moves wins
      move    make one move that does what's asked (goal)
      line    play through a set of moves; the other side's replies are automatic
-     play    play it out against the computer until the goal (checkmate) */
+     play    play it out against the computer until the goal (checkmate)
+     mateN   force mate in n moves: you move, the computer defends as well as it can, you finish */
 (function (root) {
   "use strict";
   const EMPTY = "8/8/8/8/8/8/8/8 w - - 0 1";
@@ -260,6 +261,13 @@
         { t: "talk", fen: "8/8/8/3k4/8/8/8/Q3K3 w - - 0 1", say: "The big danger is stalemate. If his king has no moves but isn't in check, it's a draw. Always leave him a square until the final blow." },
         { t: "play", fen: "8/8/8/3k4/8/8/8/Q3K3 w - - 0 1", goal: "mate", limit: 25, level: 3, say: "Checkmate the king. You've got 25 moves." }
       ], outro: "You can win the most common ending in chess." },
+      { id: "counting", title: "Counting to checkmate", blurb: "Mate in two, and seeing threats coming.", steps: [
+        { t: "talk", fen: "6k1/8/8/8/8/8/R7/1R4K1 w - - 0 1", say: "Good players don't only look for checkmate this move. They count: can I <b>force</b> mate in 2? In 3? Forced means it works whatever the other side does." },
+        { t: "talk", fen: "6k1/8/8/8/8/8/R7/1R4K1 w - - 0 1", arrows: [["b1", "b7"]], say: "<b>Mate in 2</b> means: you move, they reply (any reply at all), you checkmate. Here Rb7 shuts the king on the back rank. Whatever Black does next, Ra8 is mate." },
+        { t: "mateN", fen: "6k1/8/8/8/8/8/R7/1R4K1 w - - 0 1", n: 2, say: "Your turn. Force mate in 2.", ok: "Mate in 2. You took away his escape first, then struck." },
+        { t: "talk", fen: "6k1/8/8/8/8/8/R7/1R4K1 w - - 0 1", say: "It works the other way too: if they can force mate, you want to see it coming. In your games, <b>Mate watch</b> counts for both sides after every move: how close you are to forcing mate, and how close they are." },
+        { t: "mateN", fen: "5r1k/6pp/7N/3Q4/8/8/8/6K1 w - - 0 1", n: 2, say: "One more. Mate in 2, and it starts with giving up your queen.", ok: "Smothered mate! The rook had to take the queen, and then the king was boxed in by his own pieces." }
+      ], outro: "Count to mate, both ways. It's how you start finding wins, and spotting trouble before it lands." },
       { id: "graduation", title: "Ready for a real game", blurb: "What next.", steps: [
         { t: "talk", fen: START, say: "That's everything you need for a full game: how every piece moves, check and checkmate, castling, the odd rules, and a few habits that win games." },
         { t: "talk", fen: START, say: "Head to <b>Play</b> and start against Pip, the easiest opponent. Keep the coach helpers on: I'll warn you before you hang a piece and tell you when something's under attack." },

@@ -45,6 +45,7 @@ for (const l of LESSONS) {
       Object.keys(s.notes || {}).forEach(k => ok(s.moves.includes(k), where + ": note for a move not in the line: " + k));
     }
     if (s.t === "play") ok(s.goal === "mate" && s.limit > 0 && p.moves().length > 0, where + ": play step");
+    if (s.t === "mateN") { const r = C.findMate(p, s.n, 5000); ok(r.n === s.n, where + `: should be mate in exactly ${s.n}, solver says ${r.n}`); }
   });
 }
 // specific facts the lessons claim
@@ -66,6 +67,11 @@ P.WIN.forEach((z, i) => {
   ok(good.length >= 1 && good.length < caps.length, `win puzzle ${i + 1}: ${good.length} good of ${caps.length} captures`);
   console.log(`  win ${i + 1}: ${good.map(m => p.san(m)).join(" ")} (bad: ${caps.filter(m => !good.includes(m)).map(m => p.san(m)).join(" ")})`);
 });
-console.log(`${LESSONS.length} lessons, ${steps} steps, ${P.MATE.length + P.WIN.length} puzzles`);
+P.MATE2.forEach((z, i) => { const p = posOf(z); legalSetup(p, "mate2 " + i); const r = C.findMate(p, 2, 5000); ok(r.n === 2, `mate-in-two puzzle ${i + 1}: solver says ${r.n}`); });
+// the solver agrees with the obvious ones, and finds nothing where there's nothing
+ok(C.findMate(new C.Position("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"), 2).n === 1, "back rank is mate in 1");
+ok(C.findMate(new C.Position(C.START), 2, 5000).n === 0, "no mate from the start");
+ok(C.mateThreat(new C.Position("r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3"), 1).n === 1, "Scholar's mate threat is seen");
+console.log(`${LESSONS.length} lessons, ${steps} steps, ${P.MATE.length + P.WIN.length + P.MATE2.length} puzzles`);
 console.log(fails ? fails + " failed" : "all content checks pass");
 process.exit(fails ? 1 : 0);

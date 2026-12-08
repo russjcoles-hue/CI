@@ -1,5 +1,6 @@
 /* Practice sets. Every position is checked by the tests: each mate puzzle has a mate, each "win material" puzzle has a
-   capture that wins at least 2 points and at least one capture that doesn't. */
+   capture that wins at least 2 points and at least one capture that doesn't, and each mate-in-two has a forced mate in
+   exactly two (none in one). */
 (function (root) {
   "use strict";
   const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -30,6 +31,21 @@
     { fen: "6k1/1r3ppp/4p3/3p4/8/1Q6/5PPP/6K1 w - - 0 1", tip: "Who's guarding the rook?" },
     { fen: "6k1/7p/2p3p1/3n1p2/4P3/8/6PP/6K1 w - - 0 1", tip: "A pawn for a knight is a good swap, even if they take back." }
   ];
-  const api = { MATE, WIN };
+  // mate in two: you move, they reply (the toughest defence), you checkmate
+  const MATE2 = [
+    { fen: "6k1/8/8/8/8/8/R7/1R4K1 w - - 0 1", tip: "Wall him in with one rook, then mate with the other." },
+    { fen: "6k1/5ppp/8/8/8/3r4/R4PPP/6K1 w - - 0 1", tip: "Check on the back rank. If something blocks, take it." },
+    { fen: "6Nk/6pp/4Q3/8/8/8/5PPP/6K1 w - - 0 1", tip: "Move the knight so it guards g8. Then the queen finishes it." },
+    { fen: "6k1/5ppp/8/b7/8/2Q5/5PPP/6K1 w - - 0 1", tip: "Check on the back rank. Whatever blocks, you can take." },
+    { fen: "6k1/4Bp1p/6p1/8/2Q5/8/5rPP/6K1 w - - 0 1", tip: "Check first. Your bishop's guarding f8." },
+    { fen: "3N3k/6pp/8/8/8/2Q5/5PPP/6K1 w - - 0 1", tip: "Bring the knight in so it backs up the queen on g7." },
+    { fen: "6k1/5p1p/4Q1p1/8/2Br4/8/6PP/6K1 w - - 0 1", tip: "Your bishop on c4 backs up a queen check." },
+    { fen: "Q4nk1/5p1p/6p1/8/8/8/3B2PP/6K1 w - - 0 1", tip: "The knight on f8 is his only guard. Your bishop can pin it down." },
+    { fen: "kN6/pp6/R7/8/1Q6/8/8/6K1 w - - 0 1", tip: "A quiet knight move takes away b8. Then the queen mates on the long diagonal." },
+    { fen: "5r1k/6pp/7N/3Q4/8/8/8/6K1 w - - 0 1", tip: "Give up the queen on g8. Then the knight does the rest." },
+    { fen: "4k3/8/8/8/1R6/8/8/2K2R2 w - - 0 1", tip: "Same rook trick: one cuts him off, the other mates." },
+    { fen: "4k3/8/8/8/8/3K2R1/8/5R2 w - - 0 1", tip: "Cut him off on the 7th rank first." }
+  ];
+  const api = { MATE, WIN, MATE2 };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Puzzles = api;
 })(typeof window !== "undefined" ? window : this);

@@ -10,8 +10,9 @@
 
   /* ---------- saved progress ---------- */
   const KEY = "chess-coach-v1";
-  const fresh = () => ({ v: 1, done: {}, settings: { sound: true, coords: true, theme: "wood" }, helpers: { dots: true, warn: true, threats: true },
-    level: 1, color: "w", game: null, stats: {}, practice: { mate: [], win: [], sq: {} } });
+  const fresh = () => ({ v: 1, done: {}, settings: { sound: true, coords: true, theme: "wood" }, helpers: { dots: true, warn: true, threats: true, mate: true },
+    level: 1, color: "w", game: null, stats: {}, practice: { mate: [], win: [], mate2: [], sq: {} },
+    history: [], rating: { r: 400, hist: [] }, goals: [] });
   const S = (() => {
     try {
       const d = JSON.parse(localStorage.getItem(KEY) || "null");
@@ -55,7 +56,8 @@
     pieces: `<svg viewBox="0 0 24 24"><circle cx="12" cy="6.2" r="2.7"/><path d="M9.4 10.3h5.2M10.2 10.3c0 3.4-1.3 5.9-3.4 8.2h10.4c-2.1-2.3-3.4-4.8-3.4-8.2M6 20.5h12"/></svg>`,
     gear: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5"/></svg>`,
     x: `<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>`,
-    back: `<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>`
+    back: `<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>`,
+    you: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.2c.9-3.9 3.7-6 7.2-6s6.3 2.1 7.2 6"/></svg>`
   };
   const STAR = on => `<svg viewBox="0 0 24 24" class="${on ? "on" : ""}"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8l-5.8 3.3 1.4-6.4-4.9-4.4 6.5-.7z"/></svg>`;
   const stars = (n, max) => `<span class="stars" aria-label="${n} of ${max || 3} stars">${[0, 1, 2].slice(0, max || 3).map(i => STAR(i < n)).join("")}</span>`;
@@ -103,32 +105,256 @@
   const checkSq = pos => (pos.kingSq(pos.turn) >= 0 && pos.inCheck()) ? pos.kingSq(pos.turn) : null;
 
   /* ---------- the computer, thinking in the background ---------- */
-  const AI = (() => {
-    let worker = null, n = 0;
-    const waiting = {};
-    try {
-      worker = new Worker("js/ai-worker.js");
-      worker.onmessage = e => { const w = waiting[e.data.id]; delete waiting[e.data.id]; if (w) w.done(e.data); };
-      worker.onerror = () => { worker = null; Object.keys(waiting).forEach(k => { const w = waiting[k]; delete waiting[k]; w.done(local(w.pos, w.level)); }); };
-    } catch (e) { worker = null; }
-    function local(pos, level) { const c = new Position(pos.fen()); c.keys = pos.keys.slice(); const m = Chess.computerMove(c, level); return { from: m.from, to: m.to, promo: m.promo }; }
-    function move(pos, level) {
+  // two workers: "play" picks moves and counts mates during a game, "review" grades finished games without holding play up
+  const Work = (() => {
+    const pools = {};
+    const posOf = d => { const p = new Position(d.fen); if (d.keys) p.keys = d.keys.slice(); return p; };
+    function local(d) {
+      if (d.op === "move") { const m = Chess.computerMove(posOf(d), d.level); return { from: m.from, to: m.to, promo: m.promo || null }; }
+      if (d.op === "mate") { const p = posOf(d); return { me: Chess.findMate(p, d.maxN, d.budget), them: Chess.mateThreat(p, d.maxN, d.budget) }; }
+      if (d.op === "analyse") return { result: Chess.analyseGame(d.start, d.moves, d.me, null, 2) };
+    }
+    function pool(name) {
+      if (pools[name]) return pools[name];
+      const o = pools[name] = { w: null, n: 0, waiting: {} };
+      try {
+        o.w = new Worker("js/ai-worker.js");
+        o.w.onmessage = e => {
+          const x = o.waiting[e.data.id];
+          if (!x) return;
+          if (e.data.progress !== undefined) { if (x.onProgress) x.onProgress(e.data.progress); return; }
+          delete o.waiting[e.data.id]; x.res(e.data);
+        };
+        o.w.onerror = () => { o.w = null; Object.keys(o.waiting).forEach(k => { const x = o.waiting[k]; delete o.waiting[k]; x.res(local(x.msg)); }); };
+      } catch (e) { o.w = null; }
+      return o;
+    }
+    function run(name, msg, onProgress) {
       return new Promise(res => {
-        const t0 = Date.now();
-        const done = d => setTimeout(() => res(pos.moves().find(m => m.from === d.from && m.to === d.to && (!m.promo || m.promo === d.promo)) || pos.moves()[0]), Math.max(0, 500 - (Date.now() - t0)));
-        if (worker) { const id = ++n; waiting[id] = { done, pos, level }; worker.postMessage({ id, fen: pos.fen(), keys: pos.keys, level }); }
-        else setTimeout(() => done(local(pos, level)), 30);
+        const o = pool(name);
+        if (o.w) { const id = ++o.n; o.waiting[id] = { res, msg, onProgress }; o.w.postMessage(Object.assign({ id }, msg)); }
+        else setTimeout(() => res(local(msg)), 30);
       });
     }
-    return { move };
+    return { run };
   })();
+  const AI = {
+    move(pos, level) {
+      const t0 = Date.now();
+      return Work.run("play", { op: "move", fen: pos.fen(), keys: pos.keys, level }).then(d => new Promise(res => setTimeout(() =>
+        res(pos.moves().find(m => m.from === d.from && m.to === d.to && (!m.promo || m.promo === d.promo)) || pos.moves()[0]), Math.max(0, 500 - (Date.now() - t0)))));
+    }
+  };
+
+  /* a line of moves (from the solver) as notation, played out from a position */
+  function lineSan(pos, line, theirTurn) {
+    const p = new Position(pos.fen());
+    if (theirTurn) { p.turn = Chess.other(p.turn); p.ep = -1; }
+    const out = [];
+    for (const x of line || []) {
+      const m = p.moves().find(y => y.from === x.from && y.to === x.to && (y.promo || null) === (x.promo || null));
+      if (!m) break;
+      out.push(p.san(m)); p.make(m, true);
+    }
+    return out;
+  }
+
+  /* one of your moves in a "force mate in n" puzzle: n left to go. Checks it still forces mate, then plays their best defence */
+  async function mateStep(pos, m, left, dragged, h) {
+    const bd = h.board;
+    if (left <= 1) {
+      pos.make(m); moveSound(pos, m);
+      bd.position(pos.board, dragged ? null : animFor(m)); bd.marks({ last: [m.from, m.to], check: checkSq(pos) });
+      if (pos.isCheckmate()) return h.solved();
+      h.wrong(); h.setBusy(true);
+      h.say(pos.isStalemate() ? "That's stalemate, a draw. Try again." : pos.inCheck() ? "Check, but not mate: they can get out. Try again." : "That's not checkmate. Try again.", "bad");
+      await wait(1300); pos.undo(); bd.position(pos.board, [[m.to, m.from]]); bd.marks({ check: checkSq(pos) }); h.setBusy(false);
+      return;
+    }
+    pos.make(m); moveSound(pos, m);
+    bd.position(pos.board, dragged ? null : animFor(m)); bd.marks({ last: [m.from, m.to], check: checkSq(pos) });
+    if (pos.isCheckmate()) return h.solved();
+    h.setBusy(true);
+    const d = Chess.defendMate(pos, left - 1, 2500);
+    if (!d.ok) {
+      h.wrong();
+      const esc2 = d.refute && pos.moves().find(x => x.from === d.refute.from && x.to === d.refute.to);
+      if (esc2) bd.marks({ last: [m.from, m.to], arrows: [[esc2.from, esc2.to, "bad"]], check: checkSq(pos) });
+      h.say(esc2 ? `That doesn't force it: they escape with ${esc(pos.san(esc2))}. Try again.` : "That doesn't force mate. Try again.", "bad");
+      await wait(2200); pos.undo(); bd.position(pos.board, [[m.to, m.from]]); bd.marks({ check: checkSq(pos) }); h.setBusy(false);
+      return;
+    }
+    h.good();
+    h.say(`Good. They reply…`, "good");
+    await wait(700);
+    const r = pos.moves().find(x => x.from === d.reply.from && x.to === d.reply.to && (x.promo || null) === (d.reply.promo || null)) || pos.moves()[0];
+    const text = Chess.describe(pos, r);
+    pos.make(r); moveSound(pos, r);
+    bd.position(pos.board, animFor(r)); bd.marks({ last: [r.from, r.to], check: checkSq(pos) });
+    h.setBusy(false);
+    h.say(`They played ${esc(text.charAt(0).toLowerCase() + text.slice(1))}. Now finish it${left - 1 > 1 ? ` (mate in ${left - 1})` : ""}.`, "good");
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  /* ---------- your games: saving, rating, reviewing ---------- */
+  const OPP_R = { 1: 350, 2: 650, 3: 950, 4: 1250 };   // the computer's levels on this app's own rating scale
+  const RANKS = [[0, "Pawn", "P"], [500, "Knight", "N"], [800, "Bishop", "B"], [1100, "Rook", "R"], [1400, "Queen", "Q"], [1700, "King", "K"]];
+  const rankOf = r => { let k = 0; RANKS.forEach((x, i) => { if (r >= x[0]) k = i; }); return k; };
+
+  function recordGame(G, result, reason, moves) {
+    const id = Date.now().toString(36);
+    const prevR = S.rating.r, oppR = OPP_R[G.level], score = result === "w" ? 1 : result === "d" ? 0.5 : 0;
+    const K = S.history.length < 10 ? 48 : 32;
+    const expect = 1 / (1 + Math.pow(10, (oppR - prevR) / 400));
+    const r = Math.max(100, Math.round(prevR + K * (score - expect)));
+    S.rating.r = r; S.rating.hist.push({ id, r });
+    S.history.push({ id, at: new Date().toISOString(), level: G.level, color: G.color, result, reason, start: G.start, moves: moves.slice(), prevR, r });
+    while (S.history.length > 60) S.history.shift();
+    while (S.rating.hist.length > 200) S.rating.hist.shift();
+    save(); analyse(id);
+    return id;
+  }
+  function unrecord(id) {
+    const i = S.history.findIndex(h => h.id === id);
+    if (i < 0) return;
+    S.rating.r = S.history[i].prevR;
+    S.history.splice(i, 1);
+    S.rating.hist = S.rating.hist.filter(x => x.id !== id);
+    save();
+  }
+
+  // reviews run one at a time in the background, and the answer is kept with the game
+  const Review = { running: null, queue: [], progress: 0, watch: null };
+  function analyse(id) {
+    const g = S.history.find(h => h.id === id);
+    if (!g || g.an || Review.running === id || Review.queue.includes(id)) return;
+    if (Review.running) { Review.queue.push(id); return; }
+    Review.running = id; Review.progress = 0;
+    Work.run("review", { op: "analyse", start: g.start, moves: g.moves, me: g.color }, p => { Review.progress = p; if (Review.watch) Review.watch(id, p); })
+      .then(d => {
+        const a = d.result;
+        g.an = { evals: a.evals, accuracy: a.accuracy, met: a.met, notes: a.notes.map(n => ({ ply: n.ply, san: n.san, uci: n.uci, bestSan: n.bestSan, bestUci: n.bestUci, acc: n.acc, cls: n.cls, tags: n.tags, eval: n.eval })) };
+        save();
+        Review.running = null;
+        if (Review.watch) Review.watch(id, 1, true);
+        const next = Review.queue.shift();
+        if (next) analyse(next);
+      });
+  }
+
+  const GOALS = [
+    { k: "castle", name: "Castle in every game", test: a => a.met.castledAt > 0 && a.met.castledAt <= 15 },
+    { k: "nohang", name: "Don't hang a piece", test: a => a.met.hangs === 0 },
+    { k: "free", name: "Take every free piece", test: a => a.met.freeTaken >= a.met.freeOpp },
+    { k: "mates", name: "Never miss a checkmate", test: a => a.met.mateTaken >= a.met.mateOpp },
+    { k: "develop", name: "Knights and bishops out by move 10", test: a => a.met.minorsOut10 >= 4 },
+    { k: "acc", name: "Accuracy of 70% or more", test: a => a.accuracy >= 70 }
+  ];
+
+  const FIX = {
+    accuracy: { text: "Your moves are often a long way from the best one. Slow down: before you move, look at every check, every capture and every threat, for both sides.", links: [["#/puzzle/win", "Practice: Win material"], ["#/puzzle/mate", "Practice: Checkmate in one"]] },
+    safety: { text: "You're leaving pieces where they can be taken for free. Before every move, ask: after this, what can they take? Keep 'Warn me before a blunder' on while the habit sets in.", links: [["#/lesson/hanging", "Lesson: Don't leave pieces hanging"], ["#/lesson/trade", "Lesson: Safe and unsafe captures"]] },
+    spotting: { text: "Free pieces are slipping past you. At the start of every move, scan their pieces: is anything unguarded, or guarded by less than it's worth?", links: [["#/puzzle/win", "Practice: Win material"], ["#/lesson/trade", "Lesson: Safe and unsafe captures"]] },
+    finishing: { text: "You've had checkmates on the board and not played them. Look for checks first, every move. Mate watch will tell you when one's there.", links: [["#/puzzle/mate", "Practice: Checkmate in one"], ["#/puzzle/mate2", "Practice: Checkmate in two"]] },
+    defence: { text: "When they attack something, you're often not dealing with it. Look at what their last move attacks before you do anything else: move it, guard it, or swap it off.", links: [["#/lesson/check", "Lesson: Check"], ["#/lesson/hanging", "Lesson: Don't leave pieces hanging"]] },
+    opening: { text: "Your starts could be stronger. Get a pawn in the centre, bring out knights and bishops, castle, and leave the queen at home for the first few moves.", links: [["#/lesson/opening", "Lesson: A good start"], ["#/lesson/castling", "Lesson: Castling"]] }
+  };
+
+  function skills() {
+    const an = S.history.filter(h => h.an).slice(-10);
+    const games = an.length;
+    const sum = k => an.reduce((t, h) => t + (h.an.met[k] || 0), 0);
+    const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
+    const clamp = v => Math.max(0, Math.min(100, v));
+    return { games, list: [
+      { k: "accuracy", name: "Accuracy", v: games ? avg(an.map(h => h.an.accuracy)) : null, about: "How close your moves were to the best ones." },
+      { k: "safety", name: "Keeping pieces safe", v: games ? Math.round(100 * Math.exp(-0.6 * sum("hangs") / games)) : null, about: "Fewer pieces left hanging scores higher." },
+      { k: "spotting", name: "Spotting free pieces", v: sum("freeOpp") >= 2 ? Math.round(100 * sum("freeTaken") / sum("freeOpp")) : null, about: "How often you took a piece that was there for the taking." },
+      { k: "finishing", name: "Finishing", v: sum("mateOpp") >= 1 ? Math.round(100 * sum("mateTaken") / sum("mateOpp")) : null, about: "How often you played a checkmate when one was on." },
+      { k: "defence", name: "Defending", v: sum("threats") >= 2 ? Math.round(100 * sum("handled") / sum("threats")) : null, about: "When something of yours was attacked, how often you dealt with it." },
+      { k: "opening", name: "Openings", v: games ? avg(an.map(h => clamp((h.an.met.castledAt && h.an.met.castledAt <= 12 ? 40 : 0) + h.an.met.minorsOut10 * 15 - h.an.met.earlyQueen * 20))) : null, about: "Castling early, getting knights and bishops out, and keeping the queen back." }
+    ] };
+  }
+
+  /* ---------- charts ---------- */
+  const C_AHEAD = "#C0952E", C_BEHIND = "#5A96D4", C_BLUNDER = "#E8607A", C_MISTAKE = "#C98612", SURF = "#1C4232";
+  // who was ahead, move by move: above the line you were, below it they were
+  function evalChart(host, evals, notes, current, onPick) {
+    const W = 340, H = 156, L = 28, R = 8, T = 22, B = 18, n = evals.length;
+    const x = i => L + (n <= 1 ? 0 : i * (W - L - R) / (n - 1));
+    const y = v => T + (H - T - B) / 2 * (1 - Math.max(-800, Math.min(800, v)) / 800);
+    const y0 = y(0);
+    const line = evals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
+    const area = `${line} L${x(n - 1).toFixed(1)} ${y0} L${x(0).toFixed(1)} ${y0} Z`;
+    const id = "c" + Math.random().toString(36).slice(2, 7);
+    const marks = notes.map(nt => {
+      const i = nt.ply + 1, cx = x(i), cy = y(evals[i] || 0);
+      if (nt.tags.includes("missed-mate")) return `<path d="M${cx} ${cy - 6} L${cx + 6} ${cy} L${cx} ${cy + 6} L${cx - 6} ${cy} Z" fill="#F3EEE3" stroke="${SURF}" stroke-width="2"/>`;
+      if (nt.cls === "blunder") return `<circle cx="${cx}" cy="${cy}" r="5" fill="${C_BLUNDER}" stroke="${SURF}" stroke-width="2"/>`;
+      if (nt.cls === "mistake") return `<rect x="${cx - 4.5}" y="${cy - 4.5}" width="9" height="9" rx="1" fill="${C_MISTAKE}" stroke="${SURF}" stroke-width="2"/>`;
+      return "";
+    }).join("");
+    const moves = Math.ceil((n - 1) / 2);
+    host.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Who was ahead through the game">
+      <defs><clipPath id="${id}a"><rect x="0" y="0" width="${W}" height="${y0}"/></clipPath><clipPath id="${id}b"><rect x="0" y="${y0}" width="${W}" height="${H - y0}"/></clipPath></defs>
+      <line class="grid" x1="${L}" x2="${W - R}" y1="${y(400)}" y2="${y(400)}"/><line class="grid" x1="${L}" x2="${W - R}" y1="${y(-400)}" y2="${y(-400)}"/>
+      <line class="zero" x1="${L}" x2="${W - R}" y1="${y0}" y2="${y0}"/>
+      <text class="ax" x="${L - 6}" y="${y(400) + 3}" text-anchor="end">+4</text><text class="ax" x="${L - 6}" y="${y0 + 3}" text-anchor="end">0</text><text class="ax" x="${L - 6}" y="${y(-400) + 3}" text-anchor="end">−4</text>
+      <text class="ax" x="${L}" y="${H - 4}">Start</text><text class="ax" x="${W - R}" y="${H - 4}" text-anchor="end">Move ${moves}</text>
+      <path d="${area}" fill="${C_AHEAD}" fill-opacity=".16" clip-path="url(#${id}a)"/><path d="${area}" fill="${C_BEHIND}" fill-opacity=".16" clip-path="url(#${id}b)"/>
+      <path d="${line}" fill="none" stroke="#F3EEE3" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      ${marks}
+      <line class="cross" x1="${x(current)}" x2="${x(current)}" y1="${T - 4}" y2="${H - B}"/>
+      <circle cx="${x(current)}" cy="${y(evals[current] || 0)}" r="5" fill="#F3EEE3" stroke="${SURF}" stroke-width="2"/>
+      <text class="readout" x="${L}" y="12">${current === 0 ? "Start" : "Move " + Math.ceil(current / 2)}: ${esc(evalWords(evals[current] || 0, true))}</text>
+      <rect x="${L}" y="0" width="${W - L - R}" height="${H}" fill="transparent" class="hit"/></svg>`;
+    const svg = host.querySelector("svg");
+    const pick = e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W; onPick(Math.max(0, Math.min(n - 1, Math.round((px - L) / (W - L - R) * (n - 1))))); };
+    svg.addEventListener("pointerdown", e => { svg.setPointerCapture(e.pointerId); pick(e); });
+    svg.addEventListener("pointermove", e => { if (e.buttons) pick(e); });
+  }
+
+  function ratingChart(host, hist) {
+    const W = 340, H = 150, L = 34, R = 34, T = 16, B = 18, n = hist.length;
+    const vals = hist.map(h => h.r);
+    let lo = Math.floor((Math.min(...vals) - 40) / 100) * 100, hi = Math.ceil((Math.max(...vals) + 40) / 100) * 100;
+    if (hi - lo < 200) hi = lo + 200;
+    const x = i => L + (n <= 1 ? 0 : i * (W - L - R) / (n - 1)), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+    const ticks = []; for (let v = lo; v <= hi; v += (hi - lo) / 2) ticks.push(Math.round(v));
+    const line = vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
+    const draw = cur => {
+      host.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Your rating after each game">
+        ${ticks.map(t => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text class="ax" x="${L - 6}" y="${y(t) + 3}" text-anchor="end">${t}</text>`).join("")}
+        <text class="ax" x="${L}" y="${H - 4}">Game 1</text><text class="ax" x="${W - R}" y="${H - 4}" text-anchor="end">Game ${n}</text>
+        <path d="${line}" fill="none" stroke="${C_AHEAD}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="${x(n - 1)}" cy="${y(vals[n - 1])}" r="4.5" fill="${C_AHEAD}" stroke="${SURF}" stroke-width="2"/>
+        <text class="val" x="${x(n - 1) + 8}" y="${y(vals[n - 1]) + 4}">${vals[n - 1]}</text>
+        ${cur !== null ? `<line class="cross" x1="${x(cur)}" x2="${x(cur)}" y1="${T}" y2="${H - B}"/><circle cx="${x(cur)}" cy="${y(vals[cur])}" r="4.5" fill="#F3EEE3" stroke="${SURF}" stroke-width="2"/>
+          <text class="readout" x="${L}" y="11">${esc(tip(cur))}</text>` : ""}
+        <rect x="${L}" y="0" width="${W - L - R}" height="${H}" fill="transparent"/></svg>`;
+      const svg = host.querySelector("svg");
+      const pick = e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W; draw(Math.max(0, Math.min(n - 1, Math.round((px - L) / (W - L - R) * (n - 1))))); };
+      svg.addEventListener("pointerdown", pick); svg.addEventListener("pointermove", e => { if (e.pointerType === "mouse" || e.buttons) pick(e); });
+      svg.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") draw(null); });
+    };
+    const tip = i => { const g = S.history.find(h => h.id === hist[i].id); return g ? `Game ${i + 1}: ${g.result === "w" ? "won" : g.result === "l" ? "lost" : "drew"} against ${LEVELS[g.level - 1].name}, rating ${hist[i].r}` : `Game ${i + 1}: rating ${hist[i].r}`; };
+    draw(null);
+  }
+
+  function evalWords(cp, short) {
+    if (cp >= 1500) return short ? "you have a forced mate" : "you had a forced mate";
+    if (cp <= -1500) return short ? "they have a forced mate" : "they had a forced mate";
+    const pts = Math.round(Math.abs(cp) / 100);
+    if (Math.abs(cp) < 80) return "about level";
+    return (cp > 0 ? "you're ahead" : "they're ahead") + ` by about ${pts || 1} point${pts === 1 ? "" : "s"}`;
+  }
 
   /* ---------- routing ---------- */
   let leaving = [];
   const onLeave = fn => leaving.push(fn);
-  const ROUTES = { "": home, lesson: lesson, play: playSetup, game: game, practice: practice, puzzle: puzzle, squares: squares, pieces: pieces, settings: settings, notes: notes };
-  const PARENT = { lesson: "", play: "", game: "play", practice: "", puzzle: "practice", squares: "practice", pieces: "", settings: "", notes: "settings" };
-  const TAB = { "": "learn", lesson: "learn", settings: "learn", notes: "learn", play: "play", game: "play", practice: "practice", puzzle: "practice", squares: "practice", pieces: "pieces" };
+  const ROUTES = { "": home, lesson: lesson, play: playSetup, game: game, practice: practice, puzzle: puzzle, squares: squares, pieces: pieces, settings: settings, notes: notes, you: you, review: review };
+  const PARENT = { lesson: "", play: "", game: "play", practice: "", puzzle: "practice", squares: "practice", pieces: "", settings: "", notes: "settings", you: "", review: "you" };
+  const TAB = { "": "learn", lesson: "learn", settings: "learn", notes: "learn", play: "play", game: "play", practice: "practice", puzzle: "practice", squares: "practice", pieces: "pieces", you: "you", review: "you" };
   let current = "";
   function route() {
     leaving.forEach(f => f()); leaving = [];
@@ -150,7 +376,7 @@
     return true;
   };
 
-  $(".tabs nav").innerHTML = [["learn", "#/", "Learn"], ["play", "#/play", "Play"], ["practice", "#/practice", "Practice"], ["pieces", "#/pieces", "Pieces"]]
+  $(".tabs nav").innerHTML = [["learn", "#/", "Learn"], ["play", "#/play", "Play"], ["practice", "#/practice", "Practice"], ["pieces", "#/pieces", "Pieces"], ["you", "#/you", "You"]]
     .map(([k, h, t]) => `<a href="${h}" data-tab="${k}">${ICON[k]}<span>${t}</span></a>`).join("");
 
   /* ---------- Learn: the course ---------- */
@@ -418,6 +644,40 @@
         controls(`<button class="btn ghost small" data-a="hint">Hint</button>`, { hint: () => { const m = k < s.moves.length && pos.find(s.moves[k]); if (m) board.marks({ arrows: [[m.from, m.to]], last: [] }); } });
       },
 
+      mateN(s) {
+        let pos, left, busy, done, hints;
+        const reset = () => {
+          pos = boardPos(s); left = s.n; busy = false; done = false; hints = 0;
+          board.position(pos.board); board.marks({});
+          say(s.say); controls(`<button class="btn ghost small" data-a="hint">Hint</button><button class="btn ghost small" data-a="reset">Start again</button>`, { reset, hint });
+        };
+        window.__cur = { get pos() { return pos; }, get busy() { return busy; } };
+        const hint = () => {
+          if (busy || done) return;
+          const r = Chess.findMate(pos, left, 3000);
+          if (!r.n) return;
+          hints++;
+          board.marks(hints === 1 ? { hint: [r.line[0].from], check: checkSq(pos) } : { arrows: [[r.line[0].from, r.line[0].to]], check: checkSq(pos) });
+        };
+        board.set({
+          movable: sq => !busy && !done && pos.board[sq] && colorOf(pos.board[sq]) === pos.turn,
+          targets: sq => unique(pos.moves(sq).map(m => m.to)),
+          onIllegal: (from, to) => say(s.say, Coach.whyNot(pos, from, to), "bad"),
+          onMove: async (from, to, dragged) => {
+            const cands = pos.moves(from).filter(m => m.to === to);
+            let m = cands[0];
+            if (cands.length > 1) { const p = await pickPromo(wrap, pos.turn); m = cands.find(x => typeOf(x.promo) === p); }
+            await mateStep(pos, m, left, dragged, {
+              board, say: (t, cls) => say(s.say, t, cls),
+              good: () => { left--; },
+              solved: () => { done = true; Sound.win(); say(s.say, s.ok || "Checkmate!", "good"); controls(nextBtn(), { next: nextStep }); },
+              wrong: () => mistake(), setBusy: b => { busy = b; }
+            });
+          }
+        });
+        reset();
+      },
+
       play(s) {
         let pos, user, count, busy, over;
         window.__cur = { get pos() { return pos; }, get busy() { return busy; } };
@@ -504,7 +764,7 @@
       <h2 class="section-h">You play</h2>
       <div class="seg" id="col">${[["w", "White"], ["b", "Black"], ["r", "Either"]].map(([v, t]) => `<button aria-pressed="${S.color === v}" data-c="${v}">${t}</button>`).join("")}</div>
       <h2 class="section-h">Coach helpers</h2>
-      ${[["dots", "Show where pieces can go", "Dots appear when you pick up a piece."], ["warn", "Warn me before a blunder", "If a move hangs a piece or lets them checkmate you, I'll ask first."], ["threats", "Point out threats", "After their move, I'll tell you if something of yours is under attack."]]
+      ${[["dots", "Show where pieces can go", "Dots appear when you pick up a piece."], ["warn", "Warn me before a blunder", "If a move hangs a piece or lets them checkmate you, I'll ask first."], ["threats", "Point out threats", "After their move, I'll tell you if something of yours is under attack."], ["mate", "Mate watch", "Counts, every move, how many moves you'd need to force checkmate, and how close they are to mating you."]]
         .map(([k, t, d]) => `<label class="switch"><span>${t}<small>${d}</small></span><input type="checkbox" data-h="${k}" ${S.helpers[k] ? "checked" : ""}></label>`).join("")}
       <div class="row" style="margin-top:22px"><button class="btn grow" id="start">${g ? "Start a new game" : "Start the game"}</button></div>`;
     $("#lv").addEventListener("click", e => { const b = e.target.closest("[data-l]"); if (!b) return; S.level = +b.dataset.l; save(); $("#lv").querySelectorAll(".pick").forEach(x => x.setAttribute("aria-pressed", x === b)); });
@@ -534,6 +794,9 @@
       <div class="board-wrap" id="bw"><div id="bd"></div></div>
       <div class="player" id="pb"></div>
       <div class="game-coach">${coachHTML()}</div>
+      ${S.helpers.mate ? `<section class="mw" id="mw" aria-label="Mate watch"><h3>Mate watch</h3>
+        ${["me", "them"].map(k => `<div class="mw-row ${k}" data-side="${k}"><span class="mw-meter" aria-hidden="true">${[1, 2, 3].map(i => `<i>${i}</i>`).join("")}</span><span class="mw-txt">Counting…</span><button class="btn ghost small mw-show" data-mw="${k}" hidden>Show</button></div>`).join("")}
+        <p class="mw-note" hidden></p></section>` : ""}
       <div class="controls"><button class="btn ghost small" id="undo">Undo</button><button class="btn ghost small" id="hint">Hint</button><span class="grow"></span><button class="btn ghost small" id="more">Resign or new game</button></div>
       <div class="movelist" id="ml" aria-label="Moves so far"></div>`;
     const wrap = $("#bw");
@@ -560,6 +823,65 @@
       persist(); draw(dragged ? null : animFor(m));
     }
 
+    // Mate watch: on your turn, count your forced mate and their mate threat (what they'd do if you passed)
+    let mw = null, mwPrev = null, mwShown = { me: 0, them: 0 };
+    function mateWatch() {
+      if (!S.helpers.mate || !$("#mw") || over || pos.turn !== me) return;
+      const fen = pos.fen();
+      $("#mw").classList.add("busy");
+      $("#mw").querySelectorAll(".mw-txt").forEach((el, k) => { el.innerHTML = `<b>${k ? "They" : "You"}</b>: counting…`; });
+      $("#mw").querySelectorAll(".mw-show").forEach(el => { el.hidden = true; });
+      Work.run("play", { op: "mate", fen, keys: pos.keys, maxN: 3, budget: 900 }).then(r => {
+        if (current !== "game" || pos.fen() !== fen || !$("#mw")) return;
+        mwPrev = mw; mw = r; mwShown = { me: 0, them: 0 };
+        $("#mw").classList.remove("busy");
+        const row = (k, res, text) => {
+          const el = $(`#mw [data-side="${k}"]`);
+          el.querySelectorAll(".mw-meter i").forEach((x, i) => { x.className = res.n === i + 1 ? "on" : ""; });
+          el.querySelector(".mw-txt").innerHTML = text;
+          el.querySelector(".mw-show").hidden = !res.n;
+          el.classList.toggle("live", !!res.n);
+        };
+        row("me", r.me, r.me.n ? `<b>You</b> can force mate in ${r.me.n}` : r.me.searched ? `<b>You</b>: no forced mate within ${r.me.searched}` : "<b>You</b>: ran out of time counting");
+        row("them", r.them, r.them.inCheck ? "<b>They</b> have you in check" : r.them.n ? `<b>They</b> threaten mate in ${r.them.n}` : r.them.searched ? `<b>They</b>: no mate threat within ${r.them.searched}` : "<b>They</b>: ran out of time counting");
+        const notes = [];
+        if (mwPrev) {
+          if (mwPrev.me.n && !r.me.n) notes.push("You had a forced mate last turn, and it's gone now.");
+          else if (!mwPrev.me.n && r.me.n) notes.push(`That gives you a forced mate in ${r.me.n}. Can you find it?`);
+          else if (mwPrev.me.n && r.me.n && r.me.n < mwPrev.me.n) notes.push(`Still on: mate in ${r.me.n} now.`);
+          if (!mwPrev.them.n && r.them.n) notes.push(`Their move sets up a mate threat in ${r.them.n}. Deal with it first.`);
+          else if (mwPrev.them.n && !r.them.n && !r.them.inCheck) notes.push("The mate threat's gone.");
+          else if (mwPrev.them.n && r.them.n && r.them.n < mwPrev.them.n) notes.push(`The threat's getting closer: mate in ${r.them.n} now.`);
+        }
+        const note = $("#mw .mw-note");
+        note.hidden = !notes.length; note.textContent = notes.join(" ");
+        if (r.me.n === 1 || r.them.n === 1) Sound.check();
+      });
+    }
+    function mateShow(side) {
+      if (!mw || pos.turn !== me) return;
+      const res = mw[side];
+      if (!res || !res.n) return;
+      const sans = lineSan(pos, res.line, side === "them");
+      const first = res.line[0];
+      if (side === "me") {
+        mwShown.me++;
+        if (mwShown.me === 1) {
+          board.marks(lastMarks({ hint: [first.from] }));
+          say(`Mate in ${res.n}. Start with your ${NAME[typeOf(pos.board[first.from])]} on ${sqName(first.from)}. Tap Show again for the whole line.`);
+        } else {
+          board.marks(lastMarks({ arrows: [[first.from, first.to]] }));
+          say(res.n === 1 ? `${esc(sans[0])} is checkmate.` : `The line: <b>${sans.map(esc).join(" ")}</b>. Their replies are just one example: nothing they do stops it.`);
+        }
+      } else {
+        board.marks(lastMarks({ arrows: [[first.from, first.to, "bad"]] }));
+        say(`If you ignore it: <b>${sans.map(esc).join(" ")}</b>. Find a move that stops the first one: block it, guard the square, or move your king.`);
+      }
+    }
+    const mwClick = e => { const b = e.target.closest("[data-mw]"); if (b) mateShow(b.dataset.mw); };
+    view.addEventListener("click", mwClick);
+    onLeave(() => view.removeEventListener("click", mwClick));
+
     function threatNote() {
       if (pos.inCheck()) return { text: "Check! Get out of it: move the king, block, or take the piece giving check." };
       if (!S.helpers.threats) return null;
@@ -576,6 +898,7 @@
       const result = st.winner === me ? "w" : st.winner === them ? "l" : "d";
       r[result]++;
       S.game = null; save();
+      const gid = recordGame(G, result, st.reason, pos.hist.map(h => uci(h.m)));
       const why = { checkmate: "Checkmate.", stalemate: "Stalemate: no legal moves, but not in check.", repetition: "The same position came up three times.", fifty: "Fifty moves each with no capture or pawn move.", material: "Neither side has enough pieces left to checkmate." }[st.reason];
       if (result === "w") Sound.win(); else if (result === "l") Sound.bad();
       say(result === "w" ? "You won! " + why : result === "l" ? `${opp.name} won. ${why}` : "It's a draw. " + why);
@@ -583,8 +906,9 @@
         const nextLv = LEVELS[G.level];
         const choice = await sheet(result === "w" ? "You won!" : result === "l" ? `${opp.name} won` : "It's a draw",
           result === "w" ? `${why} ${nextLv ? `Ready to try ${nextLv.name}?` : "You've beaten the strongest level."}` : result === "l" ? `${why} Use Undo to go back and see where it turned, or start again.` : why,
-          [...(result === "w" && nextLv ? [{ label: `Play ${nextLv.name}`, value: "up" }] : []), ...(result === "l" ? [{ label: "Undo", value: "undo" }] : []), { label: "New game", value: "new", ghost: result === "w" && !!nextLv }, { label: "Close", value: null, ghost: true }]);
-        if (choice === "undo") { S.game = G; r.l--; save(); over = null; undo(); }
+          [{ label: "Review the game", value: "review" }, ...(result === "w" && nextLv ? [{ label: `Play ${nextLv.name}`, value: "up", ghost: true }] : []), ...(result === "l" ? [{ label: "Undo", value: "undo", ghost: true }] : []), { label: "New game", value: "new", ghost: true }, { label: "Close", value: null, ghost: true }]);
+        if (choice === "review") go("#/review/" + gid);
+        else if (choice === "undo") { unrecord(gid); S.game = G; r.l--; save(); over = null; undo(); }
         else if (choice === "new" || choice === "up") { if (choice === "up") S.level = G.level + 1; S.game = { start: Course.START, moves: [], level: S.level, color: G.color }; save(); go("#/game"); }
       });
       return true;
@@ -602,6 +926,7 @@
       const t = threatNote();
       say(`${esc(opp.name)}: ${esc(text)}.` + (t ? "<br>" + t.text : ""));
       if (t && t.arrow) board.marks(lastMarks({ arrows: [t.arrow] }));
+      mateWatch();
     }
 
     async function userMove(from, to, dragged) {
@@ -634,7 +959,8 @@
       if (over) return;
       do { pos.undo(); list.pop(); } while (pos.hist.length && pos.turn !== me);
       persist(); draw(); say("Taken back.");
-      if (pos.turn !== me) computerTurn();
+      mw = mwPrev = null;
+      if (pos.turn !== me) computerTurn(); else mateWatch();
     }
 
     board.set({
@@ -654,27 +980,35 @@
     $("#more").addEventListener("click", async () => {
       if (over) return;
       const c = await sheet("Resign or start again?", "Resigning counts as a loss. Starting again just wipes this game.", [{ label: "Resign", value: "resign" }, { label: "New game", value: "new", ghost: true }, { label: "Keep playing", value: null, ghost: true }]);
-      if (c === "resign") { const r = S.stats[G.level] = S.stats[G.level] || { w: 0, l: 0, d: 0 }; r.l++; S.game = null; save(); over = { reason: "resign" }; say(`You resigned. ${esc(opp.name)} takes this one.`); later(600, () => go("#/play")); }
+      if (c === "resign") {
+        const r = S.stats[G.level] = S.stats[G.level] || { w: 0, l: 0, d: 0 }; r.l++; S.game = null; save(); over = { reason: "resign" };
+        const gid = pos.hist.length >= 4 ? recordGame(G, "l", "resign", pos.hist.map(h => uci(h.m))) : null;
+        say(`You resigned. ${esc(opp.name)} takes this one.`);
+        later(600, () => go(gid ? "#/review/" + gid : "#/play"));
+      }
       if (c === "new") { S.game = { start: Course.START, moves: [], level: G.level, color: G.color }; save(); go("#/game"); }
     });
     onLeave(() => { busy = false; });
     draw();
     if (!checkOver()) {
       const t = pos.turn === me ? threatNote() : null;
-      say(list.length ? (pos.turn === me ? "Your move." + (t ? "<br>" + t.text : "") : `${esc(opp.name)} is thinking.`) : me === "w" ? "You're White, so you go first. Remember: centre, develop, castle." : `You're Black. ${esc(opp.name)} goes first.`);
+      const goals = S.goals.map(k => (GOALS.find(g => g.k === k) || {}).name).filter(Boolean);
+      say(list.length ? (pos.turn === me ? "Your move." + (t ? "<br>" + t.text : "") : `${esc(opp.name)} is thinking.`) : (me === "w" ? "You're White, so you go first. Remember: centre, develop, castle." : `You're Black. ${esc(opp.name)} goes first.`) + (goals.length ? `<br>Your goals this game: ${goals.map(esc).join("; ")}.` : ""));
       computerTurn();
+      mateWatch();
     }
   }
 
   /* ---------- Practice ---------- */
   const SETS = { mate: { title: "Checkmate in one", list: Puzzles.MATE, goal: { mate: true }, ask: "White to move. Find the checkmate.", icon: "Q" },
+    mate2: { title: "Checkmate in two", list: Puzzles.MATE2, mateIn: 2, ask: "White to move. Force mate in two: you move, they reply, you checkmate.", icon: "R" },
     win: { title: "Win material", list: Puzzles.WIN, goal: { win: 2 }, ask: "White to move. Find the capture that comes out ahead.", icon: "N" } };
 
   function practice() {
     const best = S.practice.sq;
     view.innerHTML = `
       <header class="top"><h1>Practice</h1></header>
-      ${Object.entries(SETS).map(([k, s]) => `<a class="tile" href="#/puzzle/${k}"><span class="ic">${Pieces.svg(s.icon)}</span><span><b>${s.title}</b><small>${k === "mate" ? "Find the move that ends the game." : "Spot the capture that wins points without losing more back."}</small></span><span class="meta">${S.practice[k].length}/${s.list.length}</span></a>`).join("")}
+      ${Object.entries(SETS).map(([k, s]) => `<a class="tile" href="#/puzzle/${k}"><span class="ic">${Pieces.svg(s.icon)}</span><span><b>${s.title}</b><small>${{ mate: "Find the move that ends the game.", mate2: "Set it up, let them reply, then finish. The computer defends as well as it can.", win: "Spot the capture that wins points without losing more back." }[k]}</small></span><span class="meta">${(S.practice[k] || []).length}/${s.list.length}</span></a>`).join("")}
       <a class="tile" href="#/squares"><span class="ic">${Pieces.svg("P")}</span><span><b>Find the square</b><small>Twenty squares against the clock.</small></span><span class="meta">${best.off ? best.off.toFixed(1) + "s" : best.on ? best.on.toFixed(1) + "s" : ""}</span></a>
       <p class="muted">Puzzles you've solved stay ticked off. You can go back through them any time.</p>`;
   }
@@ -683,7 +1017,9 @@
     const set = SETS[kind];
     if (!set) return go("#/practice");
     focusMode(true);
+    S.practice[kind] = S.practice[kind] || [];
     let idx = Math.max(0, set.list.findIndex((_, i) => !S.practice[kind].includes(i)));
+    let left = 0;
     view.innerHTML = `
       <div class="lhead"><a class="icon-btn" href="#/practice" aria-label="Back to Practice">${ICON.back}</a><h1>${set.title}<small id="pz-n"></small></h1></div>
       ${coachHTML()}
@@ -697,7 +1033,7 @@
     function load() {
       const z = set.list[idx];
       pos = new Position(z.fen); (z.play || []).forEach(m => pos.play(m));
-      done = false; hints = 0; busy = false;
+      done = false; hints = 0; busy = false; left = set.mateIn || 1;
       $("#pz-n").textContent = `Puzzle ${idx + 1} of ${set.list.length}${S.practice[kind].includes(idx) ? ". Solved before" : ""}`;
       const h = pos.hist[pos.hist.length - 1];
       board.position(pos.board); board.marks({ last: h ? [h.m.from, h.m.to] : [], check: checkSq(pos) });
@@ -715,6 +1051,7 @@
       if (a.a === "hint" && !done) {
         hints++;
         if (hints === 1) say(set.ask, set.list[idx].tip);
+        else if (set.mateIn) { const r = Chess.findMate(pos, left, 3000); if (r.n) board.marks({ arrows: [[r.line[0].from, r.line[0].to]], check: checkSq(pos) }); }
         else { const s = Coach.solutions(pos, set.goal)[0]; board.marks({ arrows: [[s.from, s.to]], check: checkSq(pos) }); }
       }
     });
@@ -726,6 +1063,12 @@
         const cands = pos.moves(from).filter(m => m.to === to);
         let m = cands[0];
         if (cands.length > 1) { const p = await pickPromo(wrap, pos.turn); m = cands.find(x => typeOf(x.promo) === p); }
+        if (set.mateIn) {
+          return mateStep(pos, m, left, dragged, {
+            board, say: (t, cls) => say(set.ask, t, cls), good: () => { left--; }, wrong: () => Sound.bad(), setBusy: b => { busy = b; },
+            solved: () => { done = true; Sound.win(); if (!S.practice[kind].includes(idx)) { S.practice[kind].push(idx); save(); } say("Checkmate!", "Solved.", "good"); buttons(); }
+          });
+        }
         const res = Coach.checkGoal(pos, m, set.goal);
         pos.make(m); moveSound(pos, m);
         board.position(pos.board, dragged ? null : animFor(m)); board.marks({ last: [m.from, m.to], check: checkSq(pos) });
@@ -788,6 +1131,134 @@
       } else { slips++; board.flash(sq, "bad"); Sound.bad(); say(`Tap <b>${sqName(list[k])}</b>`, `That's ${sqName(sq)}. Wrong taps add 2 seconds.`, "bad"); }
     } });
     idle();
+  }
+
+  /* ---------- You: rating, skills, goals and your games ---------- */
+  function you() {
+    const H = S.history, sk = skills(), R = S.rating.r, rk = rankOf(R), next = RANKS[rk + 1];
+    const res = { w: "Won", l: "Lost", d: "Draw" };
+    const date = iso => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    const goalRecord = k => { const g = GOALS.find(x => x.k === k); return H.filter(h => h.an).slice(-5).map(h => g.test(h.an)); };
+    const weak = sk.list.filter(x => x.v !== null && x.v < 75).sort((a, b) => a.v - b.v).slice(0, 2);
+    // a nudge on which opponent to play next, from the last five games at your usual level
+    const recent = H.filter(h => h.level === S.level).slice(-5), wins = recent.filter(h => h.result === "w").length, losses = recent.filter(h => h.result === "l").length;
+    const lvNote = recent.length >= 3 && wins >= 3 && LEVELS[S.level] ? `You're beating ${LEVELS[S.level - 1].name} most games. Time to try ${LEVELS[S.level].name}.`
+      : recent.length >= 4 && losses >= 4 && S.level > 1 ? `${LEVELS[S.level - 1].name} is winning most of your games. A few against ${LEVELS[S.level - 2].name} while you work on the points below won't hurt.` : "";
+    view.innerHTML = `
+      <header class="top"><h1>You</h1></header>
+      <section class="rank card">
+        <div class="rank-ic">${Pieces.svg(RANKS[rk][2])}</div>
+        <div><div class="rank-n">${RANKS[rk][1]}</div><div class="rank-r">${R}<small> rating</small></div></div>
+        ${next ? `<div class="rank-next"><div class="sk-bar"><i style="width:${Math.round(100 * (R - RANKS[rk][0]) / (next[0] - RANKS[rk][0]))}%"></i></div><small>${next[0] - R} to ${next[1]}</small></div>` : ""}
+        <p class="muted">${H.length ? `Estimated from ${H.length} game${H.length > 1 ? "s" : ""} against the computer, on this app's own scale.${H.length < 10 ? " It settles down after about 10 games." : ""}` : "Your rating starts at 400 and moves with every game you finish against the computer."}</p>
+      </section>
+      ${!H.length ? `<section class="card empty"><h2>Your profile builds as you play</h2><p class="muted">Finish a game against the computer and I'll review it: who was ahead, your best and worst moves, and a rating. After a few games you'll see your strengths and what to work on.</p><a class="btn" href="#/play">Play a game</a></section>` : `
+      ${H.length >= 2 ? `<h2 class="section-h">Rating</h2><div class="card chart-card"><div id="rc"></div></div>` : ""}
+      <h2 class="section-h">Strengths and weak spots</h2>
+      <div class="card">${sk.list.map(x => `<div class="skill"><div class="sk-top"><span>${x.name}</span>${x.v === null ? `<span class="muted">Not enough yet</span>` : `<b>${x.v}</b>`}</div>
+        <div class="sk-bar" role="img" aria-label="${x.name}: ${x.v === null ? "not enough games yet" : x.v + " out of 100"}"><i style="width:${x.v || 0}%"></i></div><small>${x.about}</small></div>`).join("")}
+        <p class="muted small">From your last ${sk.games} reviewed game${sk.games === 1 ? "" : "s"}. Scores are out of 100.</p></div>
+      <h2 class="section-h">What to work on</h2>
+      ${weak.length || lvNote ? "" : `<div class="card"><p>Nothing stands out as a weak spot right now. ${LEVELS[S.level] ? `Try ${LEVELS[S.level].name} for a tougher game.` : "Keep playing Vera, and try to raise your accuracy."}</p></div>`}
+      ${lvNote ? `<div class="card fix"><p>${esc(lvNote)}</p><a class="btn small" href="#/play">Play</a></div>` : ""}
+      ${weak.map(x => `<div class="card fix"><h3>${x.name}: ${x.v}</h3><p>${FIX[x.k].text}</p><div class="row">${FIX[x.k].links.map(([h, t]) => `<a class="btn ghost small" href="${h}">${t}</a>`).join("")}</div></div>`).join("")}`}
+      <h2 class="section-h">Goals</h2>
+      <p class="muted">Pick up to three. I'll remind you at the start of each game and check them in every review.</p>
+      <div class="goals" id="goals">${GOALS.map(g => { const on = S.goals.includes(g.k), rec = goalRecord(g.k); return `<button class="goal" aria-pressed="${on}" data-g="${g.k}"><span>${g.name}</span>${on && rec.length ? `<span class="dots" aria-label="Last ${rec.length} games: ${rec.filter(Boolean).length} hit">${rec.map(x => `<i class="${x ? "hit" : "miss"}">${x ? "✓" : "✗"}</i>`).join("")}</span>` : ""}</button>`; }).join("")}</div>
+      ${H.length ? `<h2 class="section-h">Your games</h2>
+      <ul class="games">${H.slice().reverse().map(h => `<li><a href="#/review/${h.id}"><span class="res ${h.result}">${res[h.result]}</span><span><b>${esc(LEVELS[h.level - 1].name)}</b><small>${date(h.at)}. ${Math.ceil(h.moves.length / 2)} moves${h.reason === "resign" ? ", resigned" : ""}. Rating ${h.r}</small></span><span class="meta">${h.an ? h.an.accuracy + "%" : `<span class="muted">Reviewing</span>`}</span></a></li>`).join("")}</ul>` : ""}`;
+    if ($("#rc")) ratingChart($("#rc"), S.rating.hist.filter(x => H.some(h => h.id === x.id)));
+    $("#goals").addEventListener("click", e => {
+      const b = e.target.closest("[data-g]"); if (!b) return;
+      const k = b.dataset.g;
+      if (S.goals.includes(k)) S.goals = S.goals.filter(x => x !== k);
+      else if (S.goals.length < 3) S.goals.push(k);
+      else { b.animate && b.animate([{ transform: "translateX(0)" }, { transform: "translateX(-4px)" }, { transform: "translateX(4px)" }, { transform: "none" }], 200); return; }
+      save(); you();
+    });
+    Review.watch = (id, p, done) => { if (done && current === "you") you(); };
+    onLeave(() => { Review.watch = null; });
+  }
+
+  /* ---------- reviewing one game ---------- */
+  function review(id) {
+    const g = S.history.find(h => h.id === id);
+    if (!g) return go("#/you");
+    focusMode(true);
+    const opp = LEVELS[g.level - 1];
+    const resTxt = { w: "You won", l: `${opp.name} won`, d: "Draw" }[g.result] + ({ checkmate: " by checkmate", resign: ": you resigned", stalemate: " by stalemate", repetition: " by repetition", fifty: " by the 50-move rule", material: ": not enough pieces to mate" }[g.reason] || "");
+    const head = `<div class="lhead"><a class="icon-btn" href="#/you" aria-label="Back">${ICON.back}</a><h1>You against ${esc(opp.name)}<small>${esc(resTxt)}. ${new Date(g.at).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</small></h1></div>`;
+    if (!g.an) {
+      view.innerHTML = `${head}<div class="card empty"><h2>Reviewing your game…</h2><p class="muted">I'm going through every move. It takes a few seconds.</p><div class="sk-bar big"><i id="rp" style="width:${Math.round(Review.running === id ? Review.progress * 100 : 0)}%"></i></div></div>`;
+      analyse(id);
+      Review.watch = (x, p, done) => { if (x !== id || current !== "review") return; if (done) review(id); else if ($("#rp")) $("#rp").style.width = Math.round(p * 100) + "%"; };
+      onLeave(() => { Review.watch = null; });
+      return;
+    }
+    const A = g.an, me = g.color;
+    // every position in the game, for stepping through
+    const P = [], p = new Position(g.start);
+    P.push({ board: p.board.slice(), last: [], check: null, fen: p.fen() });
+    const sans = [];
+    for (const u of g.moves) { const m = p.find(u); sans.push({ san: p.san(m), text: Chess.describe(p, m), by: p.turn }); p.make(m); P.push({ board: p.board.slice(), last: [m.from, m.to], check: checkSq(p), fen: p.fen() }); }
+    const noteAt = i => A.notes.find(n => n.ply === i - 1);
+    const flagged = n => n && (n.cls === "blunder" || n.cls === "mistake" || n.cls === "inaccuracy" || n.tags.length);
+    const key = A.notes.filter(n => n.cls === "blunder" || n.cls === "mistake" || n.tags.some(t => t === "missed-mate" || t === "allowed-mate" || t === "hung"));
+    const count = c => A.notes.filter(n => n.cls === c).length;
+    const goals = S.goals.map(k => GOALS.find(x => x.k === k)).filter(Boolean);
+    const tagCount = t => A.notes.filter(n => n.tags.includes(t)).length;
+    const focus = tagCount("hung") ? "safety" : tagCount("missed-mate") ? "finishing" : tagCount("missed-free") >= 2 ? "spotting" : (A.met.threats >= 2 && A.met.handled / A.met.threats < 0.6) ? "defence" : !A.met.castledAt ? "opening" : null;
+    const CLS = { best: "Best move", good: "Good move", inaccuracy: "Inaccuracy", mistake: "Mistake", blunder: "Blunder" };
+    const TAG = { "missed-mate": "You had a checkmate here!", "allowed-mate": "That let them checkmate you.", "hung": "It left a piece where it could be taken.", "missed-free": "There was a free piece to take." };
+    view.innerHTML = `${head}
+      <div class="stats">
+        <div class="stat"><small>Accuracy</small><b>${A.accuracy}%</b></div>
+        <div class="stat"><small>Best or good</small><b>${count("best") + count("good")}</b></div>
+        <div class="stat"><small>Mistakes</small><b>${count("mistake") + count("inaccuracy")}</b></div>
+        <div class="stat"><small>Blunders</small><b>${count("blunder")}</b></div>
+      </div>
+      <div class="card chart-card"><h3>Who was ahead</h3><p class="muted small">Above the line you were ahead, below it they were. Tap the graph to jump to a move.</p><div id="ec"></div>
+        <div class="legend"><span><i class="lg-b"></i>Blunder</span><span><i class="lg-m"></i>Mistake</span><span><i class="lg-x"></i>Missed checkmate</span></div></div>
+      <div class="board-wrap" id="bw"><div id="bd"></div></div>
+      ${coachHTML()}
+      <div class="controls replay"><button class="btn ghost small" data-r="first" aria-label="Start">⏮</button><button class="btn ghost small" data-r="prev" aria-label="Back one move">◀</button><button class="btn ghost small" data-r="next" aria-label="Forward one move">▶</button><button class="btn ghost small" data-r="last" aria-label="End">⏭</button><span class="grow"></span><button class="btn small" data-r="key" ${key.length ? "" : "disabled"}>Next key moment</button></div>
+      <h2 class="section-h">Key moments</h2>
+      ${key.length ? `<ul class="moments">${key.map(n => `<li><button data-ply="${n.ply + 1}"><span class="tag ${n.tags.includes("missed-mate") ? "x" : n.cls}">${n.tags.includes("missed-mate") ? "Missed mate" : CLS[n.cls] || "Slip"}</span><span>Move ${Math.floor(n.ply / 2) + 1}: you played ${esc(n.san)}. ${n.bestSan !== n.san ? `${esc(n.bestSan)} was better.` : ""}</span></button></li>`).join("")}</ul>` : `<p class="muted">No big mistakes in this one. Nice.</p>`}
+      ${goals.length ? `<h2 class="section-h">Your goals</h2><ul class="goal-check">${goals.map(x => `<li class="${x.test(A) ? "hit" : "miss"}"><span>${x.test(A) ? "✓" : "✗"}</span>${x.name}</li>`).join("")}</ul>` : ""}
+      ${focus ? `<h2 class="section-h">From this game</h2><div class="card fix"><p>${FIX[focus].text}</p><div class="row">${FIX[focus].links.map(([h, t]) => `<a class="btn ghost small" href="${h}">${t}</a>`).join("")}</div></div>` : ""}
+      <div class="row" style="margin-top:18px"><a class="btn grow" href="#/play">Play again</a><a class="btn ghost grow" href="#/you">Your profile</a></div>`;
+    const board = new Board($("#bd"), { flip: me === "b", coords: S.settings.coords });
+    let i = 0;
+    function show(k) {
+      i = Math.max(0, Math.min(P.length - 1, k));
+      evalChart($("#ec"), A.evals, A.notes, i, show);
+      const n = noteAt(i), mv = sans[i - 1];
+      if (i === 0) { board.position(P[0].board); board.marks({}); say("The start. Step through with the arrows, or jump to a key moment. I've marked the moves that mattered on the graph."); return; }
+      const moveNo = Math.ceil(i / 2);
+      if (mv.by === me && flagged(n)) {
+        // show the position before your move: red is what you played, green is better
+        const before = new Position(P[i - 1].fen), u = n.uci, b = n.bestUci;
+        const pm = before.find(u), bm = before.find(b);
+        board.position(P[i - 1].board);
+        const arrows = [[pm.from, pm.to, "bad"]]; if (bm && n.bestSan !== n.san) arrows.push([bm.from, bm.to]);
+        board.marks({ last: P[i - 1].last, check: P[i - 1].check, arrows });
+        say(`Move ${moveNo}: you played <b>${esc(n.san)}</b>. <b>${CLS[n.cls]}.</b> ${n.tags.map(t => TAG[t]).filter(Boolean).join(" ")}${n.bestSan !== n.san ? ` Better was <b>${esc(n.bestSan)}</b> (green arrow).` : ""}<br><span class="muted">After your move, ${esc(evalWords(n.eval))}.</span>`);
+      } else {
+        board.position(P[i].board, [[P[i].last[0], P[i].last[1]]]);
+        board.marks({ last: P[i].last, check: P[i].check });
+        say(mv.by === me ? `Move ${moveNo}: you played <b>${esc(mv.san)}</b>. ${n ? CLS[n.cls] + "." : ""} <span class="muted">Now ${esc(evalWords(A.evals[i] || 0))}.</span>`
+          : `Move ${moveNo}: ${esc(opp.name)} played <b>${esc(mv.san)}</b> (${esc(mv.text.charAt(0).toLowerCase() + mv.text.slice(1))}). <span class="muted">Now ${esc(evalWords(A.evals[i] || 0))}.</span>`);
+      }
+    }
+    view.querySelector(".replay").addEventListener("click", e => {
+      const b = e.target.closest("[data-r]"); if (!b) return;
+      const r = b.dataset.r;
+      if (r === "first") show(0); else if (r === "prev") show(i - 1); else if (r === "next") show(i + 1); else if (r === "last") show(P.length - 1);
+      else if (r === "key") { const nx = key.find(n => n.ply + 1 > i) || key[0]; if (nx) show(nx.ply + 1); }
+    });
+    view.querySelector(".moments") && view.querySelector(".moments").addEventListener("click", e => { const b = e.target.closest("[data-ply]"); if (b) { show(+b.dataset.ply); window.scrollTo({ top: $("#ec").getBoundingClientRect().top + scrollY - 20, behavior: "smooth" }); } });
+    window.__review = { show, get i() { return i; } };
+    show(key.length ? key[0].ply + 1 : 0);
   }
 
   /* ---------- the pieces guide ---------- */
@@ -872,4 +1343,5 @@
 
   Board.still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   route();
+  S.history.filter(h => !h.an).forEach(h => analyse(h.id));
 })();

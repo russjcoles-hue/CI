@@ -23,7 +23,7 @@ The signing key in `android/` is fixed so each build installs over the last one.
 
 ## Chess Coach
 
-A second app in the same repo, in `chess/`: a chess course for complete beginners (31 lessons), practice puzzles,
+A second app in the same repo, in `chess/`: a chess course for complete beginners (32 lessons), practice puzzles, game reviews with a rating and profile, Mate watch,
 and a computer opponent at four levels with coach helpers. Play it at
 [russjcoles-hue.github.io/CI/chess](https://russjcoles-hue.github.io/CI/chess/), or get the Android app from its
 newest `chess-v…` release on the [releases page](https://github.com/russjcoles-hue/CI/releases).
