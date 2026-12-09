@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 APPS = {
     # where the game lives, which files to leave out, and which file holds `const PATCH = [`
-    "ci": {"src": ROOT, "only_top": True, "notes": "index.html"},
+    "ci": {"src": ROOT, "only_top": True, "dirs": ["skin"], "notes": "index.html"},
     "chess": {"src": os.path.join(ROOT, "chess"), "only_top": False, "notes": os.path.join("js", "notes.js")},
 }
 WWW = None
@@ -103,6 +103,8 @@ def main():
         for f in os.listdir(src):
             if f.endswith(".png") or f in ("index.html", "manifest.webmanifest"):
                 shutil.copy(os.path.join(src, f), os.path.join(WWW, f))
+        for d in app.get("dirs", []):
+            shutil.copytree(os.path.join(src, d), os.path.join(WWW, d))
     else:
         shutil.copytree(src, WWW, ignore=shutil.ignore_patterns("sw.js", "tests", ".*"))
     html = open(os.path.join(WWW, "index.html"), encoding="utf-8").read()

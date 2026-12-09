@@ -1,0 +1,146 @@
+/* CI Game app skin: styles. Loaded after the game's own styles, so it only has to say what changes. */
+
+/* ---------- buttons: chunky, tactile, a little shine ---------- */
+.btn { background: linear-gradient(180deg, #26316C, #1A2352); border: 1px solid #3A4891; border-radius: 12px;
+  box-shadow: 0 3px 0 #0B1130, inset 0 1px 0 rgba(255, 255, 255, .09); transition: transform .08s, box-shadow .08s, filter .15s; }
+.btn:hover { background: linear-gradient(180deg, #2E3A7C, #202A60); }
+.btn:active:not([disabled]) { transform: translateY(2px); box-shadow: 0 1px 0 #0B1130, inset 0 1px 0 rgba(255, 255, 255, .06); }
+.primary { background: linear-gradient(180deg, #CBFF5E 0%, #B4F03C 52%, #9DD92A 100%); box-shadow: 0 .28em 0 #6E9A16, 0 .5em 1.1em rgba(0, 0, 0, .28), inset 0 2px 0 rgba(255, 255, 255, .55); }
+.primary:active:not([disabled]) { transform: translateY(.2em); box-shadow: 0 .08em 0 #6E9A16, inset 0 2px 0 rgba(255, 255, 255, .4); }
+.primary[disabled] { filter: saturate(.4) brightness(.85); }
+.turn-foot .primary[data-act="roll"]:not([disabled]) { animation: skGlow 1.7s ease-in-out infinite; }
+@keyframes skGlow { 0%, 100% { box-shadow: 0 .28em 0 #6E9A16, 0 0 0 0 rgba(180, 240, 60, .6), inset 0 2px 0 rgba(255, 255, 255, .55); }
+  60% { box-shadow: 0 .28em 0 #6E9A16, 0 0 0 12px rgba(180, 240, 60, 0), inset 0 2px 0 rgba(255, 255, 255, .55); } }
+.chip { box-shadow: 0 2px 0 #0B1130; transition: transform .08s; }
+.chip:active { transform: translateY(1px); }
+.sk-press { animation: skPress .2s ease-out; }
+@keyframes skPress { 45% { scale: .95; } }
+#b-home svg, #b-menu svg { width: 1.3em; height: 1.3em; display: inline-block; vertical-align: -.28em; }
+#b-menu span { margin-left: .4em; }
+#b-home { color: var(--chalk); }
+
+/* ---------- dice: ivory, bevelled, with proper pips (the small ones on the board and the big ones) ---------- */
+.die .f { background: radial-gradient(130% 130% at 28% 18%, #FFFFFF 0%, #F7F3E9 42%, #DCD4C0 100%);
+  box-shadow: inset 0 calc(var(--s) * -.06) 0 rgba(120, 96, 50, .18), inset 0 0 0 calc(var(--s) * .022) rgba(20, 27, 58, .14), inset 0 calc(var(--s) * .04) 0 rgba(255, 255, 255, .8); }
+.die i.on { background: radial-gradient(circle at 38% 30%, #56609A 0%, #141B3A 62%);
+  box-shadow: inset 0 calc(var(--s) * .016) calc(var(--s) * .02) rgba(0, 0, 0, .65), 0 calc(var(--s) * .012) 0 rgba(255, 255, 255, .85); }
+.die .f1 i.on { width: calc(var(--s) * .3); height: calc(var(--s) * .3); background: radial-gradient(circle at 38% 30%, #FF9A9A 0%, #D92D3A 60%); }
+
+/* ---------- team faces on the scores and the turn panel ---------- */
+.tok.faced { overflow: hidden; box-shadow: inset 0 0 0 2px rgba(20, 27, 58, .35); }
+.tok.faced .tok-face { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+.tok.faced .tok-face svg { display: block; width: 124%; height: 124%; margin: 4% 0 0 -12%; }
+
+/* ---------- the big roll ---------- */
+.br { position: fixed; inset: 0; z-index: 64; display: grid; place-items: center; touch-action: none; cursor: pointer; --s: min(19vw, 104px); }
+.br-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, rgba(24, 33, 77, .6), rgba(6, 9, 26, .94) 70%); animation: skFade .2s both; }
+.br-stage { position: relative; width: min(90vw, 520px); display: grid; justify-items: center; gap: 2.2vh; transform: translateY(-7vh); }
+.br-tray { position: relative; width: 100%; aspect-ratio: 1.6; border-radius: 30px; background: linear-gradient(180deg, #8A5631, #5C351C); box-shadow: 0 0 0 4px #141B3A, 0 20px 40px rgba(0, 0, 0, .5), inset 0 3px 0 rgba(255, 255, 255, .18);
+  animation: skTray .4s cubic-bezier(.2, 1.3, .4, 1) both; }
+.br-felt { position: absolute; inset: 14px; border-radius: 20px; background: radial-gradient(ellipse at 50% 38%, #2C9A60, #136B3F 60%, #0C4A2B);
+  background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--c) 28%, #2C9A60), #136B3F 60%, #0C4A2B); box-shadow: inset 0 8px 22px rgba(0, 0, 0, .55), inset 0 0 0 2px rgba(0, 0, 0, .25); }
+.br-felt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .025) 0 2px, transparent 2px 5px); }
+.br-slot { position: absolute; top: 50%; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); }
+.br-s0 { left: 36%; } .br-s1 { left: 64%; top: 54%; }
+.br .die { --s: min(19vw, 104px); filter: none; perspective: none; }
+.br-shadow { position: absolute; left: 4%; right: 4%; bottom: -16%; height: 26%; border-radius: 50%; background: rgba(0, 0, 0, .6); filter: blur(6px); }
+.br-total { text-align: center; opacity: 0; transform: scale(.5) translateY(10px); min-height: 1em; }
+.br.show .br-total { opacity: 1; transform: none; transition: opacity .2s, transform .45s cubic-bezier(.2, 1.6, .4, 1); }
+.br-total b { display: block; font: 800 clamp(70px, 20vw, 124px)/.95 var(--display); color: #FFD23F; -webkit-text-stroke: 5px #141B3A; paint-order: stroke fill; text-shadow: 0 7px 0 #141B3A; }
+.br-total span { display: block; font: 700 1.15rem var(--body); color: var(--chalk-2); margin-top: .2em; }
+.br-total em { display: inline-block; margin-top: .5em; font: 800 1.4rem var(--display); font-style: normal; color: var(--ink); background: var(--lime); padding: .2em .8em; border-radius: 99px; box-shadow: 0 4px 0 #6E9A16; transform: rotate(-4deg); animation: skPop .5s .1s cubic-bezier(.2, 1.8, .4, 1) both; }
+.br-who { position: absolute; left: 0; bottom: 0; width: min(44vw, 220px); animation: skFromLeft .4s .05s cubic-bezier(.2, 1.3, .4, 1) both; pointer-events: none; }
+.br-char svg { display: block; width: 100%; height: auto; }
+.br-say { position: absolute; left: 62%; bottom: 82%; width: max-content; max-width: 46vw; background: #fff; color: var(--ink); font: 800 1rem/1.2 var(--display); padding: .55em .8em; border-radius: 14px; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
+.br-say::after { content: ""; position: absolute; left: 14px; bottom: -13px; border: 7px solid transparent; border-top-color: var(--ink); border-left-color: var(--ink); }
+.br-name { position: absolute; left: 50%; bottom: 8px; translate: -50% 0; background: var(--c); color: var(--ink); font: 800 .95rem var(--display); padding: .25em .8em; border-radius: 99px; border: 3px solid var(--ink); white-space: nowrap; }
+.br-skip { position: absolute; right: 16px; bottom: max(14px, env(safe-area-inset-bottom, 0px)); color: var(--chalk-3); font-weight: 700; font-size: .9rem; }
+.br.out { opacity: 0; transition: opacity .22s; }
+
+/* ---------- your turn ---------- */
+.yt { position: fixed; left: 0; right: 0; top: 36%; z-index: 63; overflow: hidden; padding: 40px 0 20px; pointer-events: auto; }
+.yt-band { display: flex; align-items: center; gap: 14px; margin: 0 -12px; padding: 8px 28px; background: linear-gradient(90deg, var(--c), #141B3A 140%); border-block: 4px solid #141B3A;
+  transform: skewY(-4deg); box-shadow: 0 14px 34px rgba(0, 0, 0, .45); animation: skBandIn .45s cubic-bezier(.2, 1.2, .4, 1) both; }
+.yt-char { width: clamp(76px, 22vw, 120px); margin: -46px 0 -14px; flex: none; }
+.yt-char svg { display: block; width: 100%; height: auto; }
+.yt-txt b { display: block; font: 800 clamp(34px, 10.5vw, 64px)/1 var(--display); color: #fff; -webkit-text-stroke: 3px #141B3A; paint-order: stroke fill; text-shadow: 0 4px 0 #141B3A; }
+.yt-txt span { display: block; font-weight: 800; color: #141B3A; margin-top: .15em; }
+.yt.out .yt-band { animation: skBandOut .35s ease-in forwards; }
+@keyframes skBandIn { from { transform: skewY(-4deg) translateX(-110%); } }
+@keyframes skBandOut { to { transform: skewY(-4deg) translateX(110%); } }
+
+/* ---------- the cast ---------- */
+.cast { position: fixed; bottom: 0; z-index: 66; pointer-events: none; }
+.cast-say { position: absolute; bottom: 94%; left: 38%; width: max-content; max-width: min(64vw, 270px); background: #fff; color: var(--ink); font: 800 .98rem/1.25 var(--display);
+  padding: .55em .8em; border-radius: 14px; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); pointer-events: auto; animation: skPop .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+.cast-say::after { content: ""; position: absolute; left: 16px; bottom: -13px; border: 7px solid transparent; border-top-color: var(--ink); border-left-color: var(--ink); }
+.cast-say small { display: block; font: 800 .72rem var(--body); color: #5E35B1; letter-spacing: .02em; }
+.cast.aud { left: max(1vw, 6px); width: clamp(92px, 24vw, 170px); animation: skUp .45s cubic-bezier(.2, 1.3, .4, 1) both; }
+.cast.aud.out { animation: skDown .3s ease-in forwards; }
+.cast-fig { display: block; width: 100%; height: auto; overflow: visible; transform-origin: 50% 100%; animation: skNod 1.4s ease-in-out infinite; }
+.cast.walk { left: 0; width: clamp(88px, 22vw, 150px); pointer-events: auto; cursor: pointer; will-change: transform; }
+.cast.walk .cast-say { left: 40%; max-width: min(58vw, 260px); }
+.cast.guard .cast-say { max-width: min(56vw, 250px); }
+.cast.guard .cast-say { left: auto; right: 40%; }
+.cast.guard .cast-say::after { left: auto; right: 16px; border-left-color: transparent; border-right-color: var(--ink); }
+.cast.guard .walker { transform: scaleX(-1); }
+.walker { display: block; width: 100%; height: auto; overflow: visible; }
+.walker.walking .leg-l { animation: skLeg .44s ease-in-out infinite alternate; }
+.walker.walking .leg-r { animation: skLeg .44s ease-in-out infinite alternate-reverse; }
+.walker.walking .arm-l { animation: skArm .44s ease-in-out infinite alternate-reverse; }
+.walker.walking .arm-r { animation: skArm .44s ease-in-out infinite alternate; }
+.walker.walking .body { animation: skStep .22s ease-in-out infinite alternate; }
+.walker.wave .arm-r { animation: skWave .42s ease-in-out infinite alternate; }
+.sk-steam { animation: skSteam 1.6s ease-in-out infinite; }
+@keyframes skLeg { from { transform: rotate(16deg); } to { transform: rotate(-16deg); } }
+@keyframes skArm { from { transform: rotate(14deg); } to { transform: rotate(-14deg); } }
+@keyframes skStep { to { transform: translateY(-3px); } }
+@keyframes skWave { from { transform: rotate(-150deg); } to { transform: rotate(-115deg); } }
+@keyframes skNod { 50% { transform: rotate(-2.5deg) translateY(-2px); } }
+@keyframes skSteam { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-6px); } }
+
+/* ---------- card art in the centre of the board ---------- */
+.cardface .cf-art { margin: -1px -1px 0; border-radius: inherit; overflow: hidden; line-height: 0; border-bottom: 3px solid var(--ink); }
+.cardface .cf-art svg { display: block; width: 100%; height: auto; max-height: 26cqmin; }
+.cardface:has(.cf-art) .cf-head { border-radius: 0; }
+.sk-dash { animation: skDash 1s linear infinite; }
+.sk-drip { animation: skDrip 1.4s ease-in infinite; }
+.sk-fly { animation: skFly 1.8s ease-in-out infinite; animation-delay: var(--d, 0s); transform-box: fill-box; transform-origin: center; }
+.sk-rise { animation: skRise 2s ease-in-out infinite; }
+.sk-plug { animation: skPlug 2.2s ease-in-out infinite; }
+.sk-stamp { animation: skStamp .5s .3s cubic-bezier(.2, 1.8, .4, 1) both; transform-box: fill-box; }
+@keyframes skDash { to { stroke-dashoffset: -24; } }
+@keyframes skDrip { 0% { transform: translateY(-6px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
+@keyframes skFly { 50% { transform: translateY(-6px) rotate(4deg); } }
+@keyframes skRise { 50% { transform: translateY(-6px); } }
+@keyframes skPlug { 0%, 30% { transform: translateX(14px); } 55%, 100% { transform: translateX(0); } }
+@keyframes skStamp { from { transform: scale(2.2); opacity: 0; } }
+
+/* ---------- splash ---------- */
+.splash { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #26306A, #10173A 70%); transition: opacity .32s; }
+.splash.out { opacity: 0; pointer-events: none; }
+.sp-in { text-align: center; }
+.sp-gears { width: min(58vw, 260px); overflow: visible; animation: skPop .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+.sp-g1 { animation: skSpin 3.2s linear infinite; } .sp-g2 { animation: skSpin 2.1s linear infinite reverse; }
+.sp-word { font: 800 clamp(36px, 11vw, 66px)/1 var(--display); color: var(--chalk); letter-spacing: .01em; margin-top: 8px; animation: skPop .5s .15s cubic-bezier(.2, 1.5, .4, 1) both; }
+.sp-word b { color: var(--lime); }
+.sp-bar { width: 150px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .12); margin: 20px auto 0; overflow: hidden; }
+.sp-bar i { display: block; height: 100%; width: 0; background: var(--lime); border-radius: 3px; animation: skBar 1.3s ease-out forwards; }
+@keyframes skBar { to { width: 100%; } }
+
+/* ---------- popups slide up like an app sheet ---------- */
+#ov:not([hidden]) > * { animation: skUp .3s cubic-bezier(.2, 1.15, .4, 1) both; }
+.sk-set { display: flex; flex-wrap: wrap; gap: .6em; align-items: center; }
+
+/* ---------- shared motion ---------- */
+@keyframes skFade { from { opacity: 0; } }
+@keyframes skTray { from { transform: scale(.7) translateY(30px); opacity: 0; } }
+@keyframes skPop { from { transform: scale(.4); opacity: 0; } }
+@keyframes skFromLeft { from { transform: translateX(-110%); } }
+@keyframes skUp { from { transform: translateY(40px); opacity: 0; } }
+@keyframes skDown { to { transform: translateY(110%); opacity: 0; } }
+@keyframes skSpin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .br *, .yt *, .cast *, .splash *, .sk-press { animation: none !important; transition: none !important; }
+}

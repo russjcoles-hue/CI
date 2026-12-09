@@ -1325,6 +1325,7 @@ html.cmp.choosing .centre .show { display: none; }
 .rec-qs { margin: .2em 0 0; padding-left: 1.2em; display: grid; gap: .45em; } .rec-qs li span { display: block; color: var(--gain); font-size: .9em; }
 
 </style>
+<link rel="stylesheet" href="skin/skin.css">
 </head>
 <body>
 <div id="app">
@@ -10131,6 +10132,13 @@ const CH = (() => {
 
   /* ---------- patch notes: what changed in each update, biggest first ---------- */
   const PATCH = [
+    { v: "0.5", date: "9 December 2026", title: "Graphics overhaul",
+      sum: "The app looks and feels much more like a proper game now: a big dice moment when you roll, faces for every team, a Your turn banner, new buttons, a picture on every Kaizen and Firefighting card, and a couple of new faces around the office.",
+      major: ["New: rolling the dice. Your character throws two big dice into a felt tray, they tumble, bounce and land, then the total pops up. Doubles get confetti. Tap to skip.", "New: every team has a face. Yours is your own character; the computer teams get their own made-up ones. They show on the scores and the turn panel, and look smug when they're winning and worried when they're in the red.",
+        "New: the Auditor pops up when things go wrong (waste, slipping back, escalations, fixes that came back) with something to say about it.", "New: a man in a suit who says he's the CEO wanders past now and then, especially after a big win, to say good job. Tap him for more. His badge says VISITOR. Security are looking for him.",
+        "New: a picture for every Kaizen and Firefighting card (25 of them), in the big card moment and on the board."],
+      minor: ["New: a Your turn banner with your character when it's your go.", "New: chunkier buttons that press in, a glowing Roll the dice button, proper home and menu icons, and popups that slide up like an app.", "New: ivory dice with proper pips, on the board as well as the big roll.", "New: little buzzes on taps, rolls and landings on Android. Turn them off in Settings."],
+      small: ["New: a splash screen when the app opens.", "Change: the bigger moments skip themselves if your phone is set to reduce motion."] },
     { v: "0.4", date: "5 December 2026", title: "Android app",
       sum: "The CI Game now comes as an Android app as well as the web version. It works with no signal and keeps itself up to date: when there's a new version it asks, you tap Update, and Android installs it over the top.",
       major: ["New: Android app. Install it once from the GitHub release page; after that it checks for new versions each time it opens.", "New: the whole game ships inside the app, fonts included, so it works with no signal."],
@@ -10448,5 +10456,7 @@ const CH = (() => {
 
 </script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
+<script src="skin/art.js"></script>
+<script src="skin/skin.js"></script>
 </body>
 </html>
