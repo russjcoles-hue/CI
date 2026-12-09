@@ -9944,6 +9944,28 @@ const CH = (() => {
       return k === "cap" ? d + `<path d="M${f(cx - rx * .95)},${f(band)} Q${cx},${f(band - 8)} ${f(cx + rx * .95)},${f(band)} Q${f(cx + rx * .7)},${f(band + 18)} ${cx},${f(band + 16)} Q${f(cx - rx * .7)},${f(band + 18)} ${f(cx - rx * .95)},${f(band)} Z" fill="${mix(c, -.12)}" ${s}/>`
         : d + `<path d="M${f(cx - 16)},${f(band - 2)} h32" stroke="${INK}" stroke-width="3"/><rect x="${f(cx - 10)}" y="${f(band - 9)}" width="20" height="9" rx="3" fill="${mix(c, .3)}" ${st(2)}/>`; }
     if (k === "hardhat") return `<path d="${dome(6, 1.75)}" fill="${c}" ${s}/><path d="M${cx},${f(cy - ry * 1.3)} V${f(band)}" stroke="${mix(c, -.2)}" stroke-width="9"/><path d="M${cx},${f(cy - ry * 1.3)} V${f(band)}" ${st(2.2)} fill="none"/><ellipse cx="${cx}" cy="${f(band + 1)}" rx="${f(rx + 20)}" ry="9" fill="${mix(c, -.08)}" ${s}/>`;
+    // shop-only (Career coins): never in OPT.hat, so the free creator and random characters don't get them
+    if (k === "crown") { const y0 = f(cy - ry * .6), w = rx * 1.45, g = "#FFD23F";
+      return `<path d="M${f(cx - w / 2)},${y0} L${f(cx - w / 2)},${f(y0 - 30)} L${f(cx - w / 4)},${f(y0 - 13)} L${cx},${f(y0 - 38)} L${f(cx + w / 4)},${f(y0 - 13)} L${f(cx + w / 2)},${f(y0 - 30)} L${f(cx + w / 2)},${y0} Z" fill="${g}" ${s}/>`
+        + `<rect x="${f(cx - w / 2)}" y="${f(y0 - 10)}" width="${f(w)}" height="12" rx="3" fill="${mix(g, -.15)}" ${st(2.6)}/>`
+        + [[-w / 2, -30], [0, -38], [w / 2, -30]].map(([x, y]) => `<circle cx="${f(cx + x)}" cy="${f(y0 + y)}" r="5" fill="${g}" ${st(2.4)}/>`).join("")
+        + [[-w / 4, "#E5484D"], [0, "#2F80ED"], [w / 4, "#2D9C6B"]].map(([x, col]) => `<circle cx="${f(cx + x)}" cy="${f(y0 - 4)}" r="4" fill="${col}" ${st(2)}/>`).join(""); }
+    if (k === "chef") { const w = rx * .86;
+      return [[-.55, 22, 30], [.55, 22, 30], [0, 27, 44]].map(([q, r, up]) => `<circle cx="${f(cx + rx * q)}" cy="${f(band - up)}" r="${r}" fill="#FFFFFF" ${s}/>`).join("")
+        + `<path d="M${f(cx - w)},${f(band - 26)} H${f(cx + w)} V${f(band + 2)} H${f(cx - w)} Z" fill="#FFFFFF" ${s}/><path d="M${f(cx - w * .4)},${f(band - 22)} V${f(band - 2)} M${f(cx + w * .4)},${f(band - 22)} V${f(band - 2)}" stroke="#D5D9E6" stroke-width="3"/>`; }
+    if (k === "tophat") { const w = rx * .74;
+      return `<ellipse cx="${cx}" cy="${f(band)}" rx="${f(rx + 16)}" ry="8" fill="#1E1E24" ${s}/><path d="M${f(cx - w)},${f(band)} L${f(cx - w + 3)},${f(band - 64)} Q${cx},${f(band - 70)} ${f(cx + w - 3)},${f(band - 64)} L${f(cx + w)},${f(band)} Z" fill="#1E1E24" ${s}/>`
+        + `<path d="M${f(cx - w + .5)},${f(band - 14)} H${f(cx + w - .5)} V${f(band - 2)} H${f(cx - w + .5)} Z" fill="${c}" ${st(2.4)}/><path d="M${f(cx - w + 8)},${f(band - 56)} Q${f(cx - w + 6)},${f(band - 36)} ${f(cx - w + 8)},${f(band - 22)}" stroke="#fff" stroke-opacity=".25" stroke-width="4" fill="none" stroke-linecap="round"/>`; }
+    if (k === "party") { const tip = [f(cx + 8), f(cy - ry - 56)];
+      return `<path d="M${f(cx - rx * .5)},${f(band - 4)} L${tip[0]},${tip[1]} L${f(cx + rx * .55)},${f(band - 4)} Q${cx},${f(band + 6)} ${f(cx - rx * .5)},${f(band - 4)} Z" fill="${c}" ${s}/>`
+        + `<path d="M${f(cx - rx * .28)},${f(band - 22)} L${f(cx + rx * .34)},${f(band - 22)} M${f(cx - rx * .08)},${f(band - 44)} L${f(cx + rx * .2)},${f(band - 44)}" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>`
+        + `<circle cx="${tip[0]}" cy="${tip[1]}" r="8" fill="#FFD23F" ${st(2.6)}/>`; }
+    if (k === "grad") { const by = f(band - 20);
+      return `<path d="${dome(3, 1.45)}" fill="#1E1E24" ${s}/><path d="M${f(cx - rx - 26)},${by} L${cx},${f(by - 20)} L${f(cx + rx + 26)},${by} L${cx},${f(+by + 18)} Z" fill="#26262E" ${s}/>`
+        + `<path d="M${cx},${by} Q${f(cx + rx * .6)},${f(by - 4)} ${f(cx + rx + 12)},${f(+by + 4)} V${f(+by + 30)}" stroke="${c}" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M${f(cx + rx + 6)},${f(+by + 28)} h12 l-2,14 h-8 z" fill="${c}" ${st(2.2)}/><circle cx="${cx}" cy="${by}" r="5" fill="${c}" ${st(2.2)}/>`; }
+    if (k === "viking") { const horn = sd => `<path d="M${f(cx + sd * (rx - 2))},${f(band - 14)} C${f(cx + sd * (rx + 30))},${f(band - 18)} ${f(cx + sd * (rx + 34))},${f(band - 52)} ${f(cx + sd * (rx + 16))},${f(band - 68)} C${f(cx + sd * (rx + 20))},${f(band - 44)} ${f(cx + sd * (rx + 8))},${f(band - 34)} ${f(cx + sd * (rx - 10))},${f(band - 30)} Z" fill="#F4EBD0" ${s}/>`;
+      return horn(-1) + horn(1) + `<path d="${dome(5, 1.62)}" fill="#A7AFBF" ${s}/><path d="M${cx},${f(cy - ry * 1.38)} V${f(band)}" stroke="#8A93A6" stroke-width="10"/><path d="M${cx},${f(cy - ry * 1.38)} V${f(band)}" ${st(2.2)} fill="none"/>`
+        + `<rect x="${f(cx - rx - 6)}" y="${f(band - 10)}" width="${f(rx * 2 + 12)}" height="14" rx="5" fill="#8A93A6" ${st(2.6)}/>` + [-.7, -.35, 0, .35, .7].map(q => `<circle cx="${f(cx + rx * q)}" cy="${f(band - 3)}" r="2.4" fill="#E9ECF5"/>`).join(""); }
     if (k === "bucket") return `<path d="${dome(2, 1.5)}" fill="${c}" ${s}/><path d="M${f(cx - rx - 4)},${f(band - 4)} L${f(cx - rx - 20)},${f(band + 14)} Q${cx},${f(band + 26)} ${f(cx + rx + 20)},${f(band + 14)} L${f(cx + rx + 4)},${f(band - 4)} Q${cx},${f(band + 4)} ${f(cx - rx - 4)},${f(band - 4)} Z" fill="${mix(c, -.12)}" ${s}/>`;
     return "";
   }
@@ -9982,6 +10004,8 @@ const CH = (() => {
       behind: (hw, c, s) => `<path d="M72,166 C70,140 130,140 128,166 Q100,176 72,166 Z" fill="${mix(c, -.15)}" ${s}/>`,
       draw: (hw, c) => `<path d="M88,161 Q100,176 112,161" fill="none" ${st(3)}/><path d="M94,170 V196 M106,170 V196" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M${100 - hw + 14},222 Q100,212 ${100 + hw - 14},222 L${100 + hw - 10},246 L${100 - hw + 10},246 Z" fill="${mix(c, -.08)}" ${st(2.6)}/><rect x="${100 - hw + 4}" y="244" width="${hw * 2 - 8}" height="9" rx="4" fill="${mix(c, -.15)}" ${st(2.4)}/>` },
     jumper: { name: "Jumper", sleeve: "long", c: "#8B5E3C", draw: (hw, c) => `<path d="M86,159 Q100,174 114,159" fill="none" stroke="${mix(c, -.2)}" stroke-width="8"/><path d="M86,159 Q100,174 114,159" fill="none" ${st(2.6)}/><path d="M${100 - hw + 2},200 H${100 + hw - 2}" stroke="${mix(c, .25)}" stroke-width="7"/><rect x="${100 - hw + 4}" y="244" width="${hw * 2 - 8}" height="9" rx="4" fill="${mix(c, -.15)}" ${st(2.4)}/>` },
+    gi: { name: "Karate gi", sleeve: "long", c: "#FFFFFF", shop: true, draw: (hw, c) => `<path d="M88,159 L109,214" stroke="${mix(c, -.12)}" stroke-width="10" stroke-linecap="round"/><path d="M112,159 L97,198" stroke="${mix(c, -.12)}" stroke-width="10" stroke-linecap="round"/>`
+      + `<path d="M83,160 L106,218 M117,160 L100,202" ${st(2.6)} fill="none"/><path d="M93,158 L114,212" ${st(2.2)} fill="none"/><path d="M${100 - hw + 6},226 L${100 - hw + 4},250 M${100 + hw - 6},226 L${100 + hw - 4},250" stroke="${mix(c, -.1)}" stroke-width="2"/>` },
     hivis: { name: "Hi-vis", sleeve: "short", c: "#1F3A93", draw: (hw, c, s, L) => { const v = L.vestc || "#FF8A1E"; return `<path d="M${100 - hw + 6},166 L92,162 L96,252 L${100 - hw + 6},252 Z M${100 + hw - 6},166 L108,162 L104,252 L${100 + hw - 6},252 Z" fill="${v}" ${st(2.8)}/><path d="M${100 - hw + 5},206 H95 M${100 - hw + 5},230 H96 M105,206 H${100 + hw - 5} M104,230 H${100 + hw - 5}" stroke="#D9DEE6" stroke-width="6"/><path d="M${100 - hw + 5},206 H95 M${100 - hw + 5},230 H96 M105,206 H${100 + hw - 5} M104,230 H${100 + hw - 5}" stroke="${INK}" stroke-width="1" stroke-dasharray="0" opacity=".25"/>`; } } };
   const BOTTOMS = {
     jeans: { name: "Jeans", c: "#3C5A9A", draw: (hip, c, skin, s) => `<path d="M${100 - hip},246 L${100 - hip - 2},296 L97,296 L100,262 L103,296 L${100 + hip + 2},296 L${100 + hip},246 Z" fill="${c}" ${s}/><path d="M${100 - hip + 8},254 V290 M${100 + hip - 8},254 V290" stroke="${mix(c, .25)}" stroke-width="2" stroke-dasharray="4 4"/>` },
@@ -10017,7 +10041,7 @@ const CH = (() => {
     head: Object.keys(HEADS), eyes: ["round", "wide", "narrow", "sleepy", "dot"], brows: ["soft", "thick", "thin", "angry"], nose: ["button", "bulb", "pointy", "long", "none"],
     hair: ["short", "buzz", "slick", "quiff", "spiky", "curly", "afro", "long", "bob", "ponytail", "bun", "mohawk", "emo", "mullet", "receding", "bald"],
     facial: ["none", "stubble", "moustache", "goatee", "beard", "handlebar"], glasses: ["none", "round", "square", "thick", "shades"],
-    hat: ["none", "beanie", "cap", "backcap", "hardhat", "bucket"], top: Object.keys(TOPS), bottoms: Object.keys(BOTTOMS), shoes: Object.keys(SHOES), build: Object.keys(BUILDS) };
+    hat: ["none", "beanie", "cap", "backcap", "hardhat", "bucket"], top: Object.keys(TOPS).filter(k => !TOPS[k].shop), bottoms: Object.keys(BOTTOMS), shoes: Object.keys(SHOES), build: Object.keys(BUILDS) };
   const NAMES = { round: "Round", oval: "Oval", wide: "Wide", square: "Square", long: "Long", wide_e: "Wide", narrow: "Narrow", sleepy: "Sleepy", dot: "Dots", soft: "Soft", thick: "Thick", thin: "Thin", angry: "Fierce",
     button: "Button", bulb: "Bulb", pointy: "Pointy", none: "None", short: "Side part", buzz: "Buzz cut", slick: "Slicked back", quiff: "Quiff", spiky: "Spiky", curly: "Curly", afro: "Afro", bob: "Bob", ponytail: "Ponytail",
     bun: "Bun", mohawk: "Mohawk", emo: "Emo fringe", mullet: "Mullet", receding: "Receding", bald: "Bald", stubble: "Stubble", moustache: "Moustache", goatee: "Goatee", beard: "Beard", handlebar: "Handlebar",
@@ -10171,6 +10195,16 @@ const CH = (() => {
 
   /* ---------- patch notes: what changed in each update, biggest first ---------- */
   const PATCH = [
+    { v: "0.7", date: "9 December 2026", title: "Polish: icons, podium, shop and colours",
+      sum: "A big polish pass. Every square, label and button now uses one set of drawn icons instead of your phone's emoji. Games finish on a podium with awards, cards flip off the deck, Career has a shop for outfits, and you can change the board's colours in Settings.",
+      major: ["New: one set of drawn icons, over 100 of them, for every square on every board and for the icons in labels, buttons and messages. They look the same on every phone and match the card pictures.",
+        "New: the end of the game is a podium. The top three stand on 1st, 2nd and 3rd (the winner gets a crown), the money counts up as stacks of notes, and up to three awards go out: Root cause hunter, Kaizen champion, Landlord of the year, Waste magnet, Lucky dice and Property tycoon. See the results takes you on to the usual results.",
+        "New: Career shop. Spend your coins on seven outfits: Month end party, Dojo gi, Canteen legend, Kaizen Viking, Graduation day, Boardroom boss and Royal visit. Buy once, wear any time; taking an outfit off puts your old clothes back. The Shop button is on the Career screen.",
+        "New: board colours in Settings: Classic navy, Blueprint, Card table, Night shift, Plum and Brick. The squares stay the same, so they're always easy to read."],
+      minor: ["New: Kaizen and Firefighting cards come off the deck face down, then flip over.", "New: your squares in the turn panel are little property cards (colour band, icon, stars). When there's room, the panel also shows the table: every team in order, with faces, squares and money.",
+        "New: owned squares show the owner's face. On phones it sits in the little owner tag.", "New: pieces hop from square to square, squash when they land and kick up a puff of dust.",
+        "Fix: on a phone held sideways, the board signs covered the main menu and Career was hard to tap. The signs now hang over the room and the menu scrolls."],
+      small: ["New: a faint blueprint grid behind the board.", "New: Android's Back button closes the podium and the shop.", "Change: the note at the bottom of Career now points you to the shop.", "Change: on a phone on its side, the card in a card moment is wider, so the picture isn't squashed."] },
     { v: "0.6", date: "9 December 2026", title: "Cash, characters and a tidy-up",
       sum: "Money looks like money now: banknotes on the scores, notes flying between teams, + and − pops when it changes, and a shower of notes on the big wins. The character maker waits until you open Career, and a new Characters switch in setup lets every team make their own for that game. Every popup has been checked on phones (both ways round) and big screens, and the ones that misbehaved are fixed.",
       major: ["New: cash looks like cash. Each team's money is a banknote, notes (not coins) fly between teams, the pot and the bank, a +£ or −£ pops over the money when it changes, and the big wins rain notes. Only on boards that count money: HSEQ stays on points and looks the same as before.",
@@ -10327,7 +10361,7 @@ const CH = (() => {
         ${BELTS.map((b, bi) => beltHtml(b, bi)).join("")}
         <details class="car-stats" ${K.sp ? "open" : ""}><summary><h3>Skills${K.sp ? ` · ${K.sp} point${K.sp === 1 ? "" : "s"} to spend` : ` · ${spent()} spent`}</h3></summary>${STATS.map(([k, n, d]) => `<div class="car-stat"><div class="car-stat-top"><b>${n}</b><span class="pips">${Array.from({ length: 10 }, (_, i) => `<i class="${i < K.st[k] ? "on" : ""}"></i>`).join("")}</span>
           <button class="car-plus" data-car="plus" data-k="${k}" ${K.sp > 0 && K.st[k] < 10 ? "" : "disabled"} aria-label="Add a point to ${n}">+</button></div><small>${e$(d)}</small></div>`).join("")}</details>
-        <p class="car-note">Stars earn coins and skill points. Your first goal in each mission passes it; the other two are extra stars, and you can go back for them any time. Coins will be for the shop, coming next.</p></div>`;
+        <p class="car-note">Stars earn coins and skill points. Your first goal in each mission passes it; the other two are extra stars, and you can go back for them any time. Spend coins in the shop on outfits for your character.</p></div>`;
     } else if (VIEW.k === "mission") body = briefHtml(byId(VIEW.id));
     else if (VIEW.k === "quiz") body = quizHtml();
     el.innerHTML = head + body;
@@ -10508,6 +10542,7 @@ const CH = (() => {
 
 </script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
+<script src="skin/icons.js"></script>
 <script src="skin/art.js"></script>
 <script src="skin/skin.js"></script>
 </body>

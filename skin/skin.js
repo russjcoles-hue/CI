@@ -24,6 +24,7 @@
   /* ---------- a face for every team ---------- */
   const hash = s => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const looks = {};
+  const faceCacheClear = () => { for (const k in faceCache) delete faceCache[k]; };
   const humans = () => G.cfg ? Array.from({ length: G.cfg.teams }, (_, i) => i + 1).filter(t => !isBot(t)) : [];
   function lookFor(t) {
     const name = teamName(t) || "Team " + t, me = typeof appMe === "function" && appMe();
@@ -141,9 +142,47 @@
   const origRenderTurn = window.renderTurn;
   window.renderTurn = function () {
     const r = origRenderTurn.apply(this, arguments);
+    try { propCards(); tableFill(); } catch (e) {}
     try { maybeBanner(); } catch (e) {}
     return r;
   };
+
+  /* ---------- the turn panel: your squares as little property cards, and the table when there's room ---------- */
+  function propCards() {
+    if (!G.cfg || story() || G.P) return;
+    const body = $("#turn .turn-body"); if (!body) return;
+    const lab = [...body.querySelectorAll(".sec-lab")].find(x => / squares$/i.test(x.textContent.trim()));
+    const chips = lab && lab.nextElementSibling;
+    if (!chips || !chips.classList.contains("chips")) return;
+    const team = E.peek(G.S, G.cfg).team, mine = [];
+    G.S.st.forEach((v, i) => { if (Math.floor(v / 10) === team) mine.push(i); });
+    if (!mine.length) return;
+    const grid = document.createElement("div");
+    grid.className = "sk-props";
+    grid.innerHTML = mine.map(i => {
+      const sq = SQ[i], lv = G.S.st[i] % 10, st = typeof tileStyle === "function" ? tileStyle(sq) : { band: "#7DB3F5" };
+      const set = sq.type === "Process" && full() && lv === 0 && E.ownsSet(G.S.st, team, i);
+      const sub = sq.type === "Process" ? (set ? "Set ×2" : `<span class="sk-stars">${"★".repeat(lv)}<i>${"★".repeat(4 - lv)}</i></span>`) : sq.type === "Cycle" ? "PDCA" : sq.type === "Tool" ? "Tool" : "";
+      return `<div class="sk-prop" style="--band:${st.band}"><span class="sk-pi">${sq.icon}</span><b>${e$(sq.short || sq.name)}</b><small>${sub}</small></div>`;
+    }).join("");
+    chips.replaceWith(grid);
+  }
+  function tableFill() {
+    const body = $("#turn .turn-body"); if (!body || !G.cfg || story() || G.P || isOver() || G.cfg.teams < 2) return;
+    if (getComputedStyle(body).overflowY === "visible") return;
+    const n = G.cfg.teams, nw = E.netWorth(G.S, G.cfg), cur = E.peek(G.S, G.cfg).team;
+    const order = Array.from({ length: n }, (_, i) => i + 1).sort((a, b) => nw[b - 1] - nw[a - 1]);
+    const sqn = t => G.S.st.filter(v => Math.floor(v / 10) === t).length;
+    const box = document.createElement("div");
+    box.className = "sk-table";
+    box.innerHTML = `<div class="sec-lab">The table</div>` + order.map((t, k) => {
+      const rank = 1 + nw.filter(x => x > nw[t - 1]).length;
+      return `<div class="sk-row ${t === cur ? "now" : ""}" style="--c:${teamHex(t)}"><span class="sk-rk">${rank <= 3 ? ["🥇", "🥈", "🥉"][rank - 1] : rank}</span><span class="sk-fc">${face(t, moodFor(t), "head")}</span>
+        <span class="sk-nm">${e$(teamName(t))}<small>${sqn(t)} square${sqn(t) === 1 ? "" : "s"}${isBot(t) ? " · computer" : ""}</small></span><span class="sk-money ${G.S.cash[t] < 0 ? "neg" : ""}">${money(G.S.cash[t])}</span></div>`;
+    }).join("");
+    body.appendChild(box);
+    if (body.scrollHeight > body.clientHeight + 2) box.remove();  // only when there's room for it
+  }
   function maybeBanner() {
     if (!inGame() || story() || G.P || G.busy || isOver() || (typeof TEST !== "undefined" && TEST.on)) return;
     const t = E.peek(G.S, G.cfg).team;
@@ -271,6 +310,11 @@
       try {
         const art = window.SkinArt && (P.deck === 1 ? SkinArt.kaizen(P.card) : SkinArt.fire(P.card));
         if (art && M.card) M.card = M.card.replace(/<div class="art">[\s\S]*?<\/svg><\/div>/, `<div class="art">${art}</div>`);
+        // the card comes off the deck face down, then flips over
+        if (M.card && !still) {
+          const kz = P.deck === 1, ic = (window.SkinIcons || {})[kz ? "💡" : "🔥"] || "";
+          M.card = `<div class="sk-flip">${M.card}<div class="sk-back ${kz ? "kz" : "fire"}" aria-hidden="true"><div class="sk-back-in"><span class="sk-back-ic">${ic}</span><b>${kz ? "KAIZEN" : "FIREFIGHTING"}</b><small>THE CI GAME</small></div></div></div>`;
+        }
       } catch (e) {}
       return M;
     };
@@ -402,6 +446,247 @@
     return origBurst.apply(this, arguments);
   };
 
+  /* ---------- one icon set: emoji become drawn icons (skin/icons.js), on the board squares, labels and buttons ----------
+     Emoji look different on every phone; these match the rest of the art. Anything without a drawing stays as it is. */
+  const DRAWN = window.SkinIcons || {};
+  const ICKEYS = Object.keys(DRAWN).sort((a, b) => b.length - a.length);
+  const ICRX = ICKEYS.length ? new RegExp("(" + ICKEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")️?(?![‍\u{1F3FB}-\u{1F3FF}])", "gu") : null;
+  const IC_SKIP = "input,textarea,select,option,script,style,svg,canvas,title,noscript,[contenteditable],.sk-noic";
+  const hasIc = t => { ICRX.lastIndex = 0; return ICRX.test(t); };
+  function swapText(n) {
+    const s = n.data, par = n.parentElement;
+    if (!par || !hasIc(s) || par.closest(IC_SKIP)) return;
+    const frag = document.createDocumentFragment(); let last = 0, m;
+    ICRX.lastIndex = 0;
+    while ((m = ICRX.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      const sp = document.createElement("span");
+      sp.className = "sk-ic"; sp.setAttribute("role", "img"); sp.setAttribute("aria-label", m[1]); sp.innerHTML = DRAWN[m[1]];
+      frag.appendChild(sp); last = m.index + m[0].length;
+    }
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    n.replaceWith(frag);
+  }
+  function iconize(root) {
+    if (!ICRX || !root) return;
+    if (root.nodeType === 3) return swapText(root);
+    if (root.nodeType !== 1 || (root.closest && root.closest(IC_SKIP))) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = [];
+    while (w.nextNode()) if (hasIc(w.currentNode.data)) list.push(w.currentNode);
+    list.forEach(swapText);
+  }
+  if (ICRX) {
+    new MutationObserver(ms => { for (const m of ms) { if (m.type === "characterData") swapText(m.target); else m.addedNodes.forEach(iconize); } })
+      .observe(document.body, { childList: true, subtree: true, characterData: true });
+    iconize(document.body);
+  }
+
+  /* ---------- the end of the game: a podium, the money counting up, and a few awards ---------- */
+  const BACK = [];  // things the skin has open that Android's Back should close first (bridge.js asks window.__skinBack)
+  window.__skinBack = () => { const f = BACK[BACK.length - 1]; if (f) { f(); return true; } return false; };
+  function awards() {
+    const n = G.cfg.teams, L = G.S.log || [], z = () => Array(n + 1).fill(0);
+    const pot = z(), dbl = z(), imp = z(), rent = z(), fixed = z(), sq = z();
+    L.forEach(e => {
+      if (!e || !e.team) return;
+      pot[e.team] += e.potin || 0;
+      if (e.d1 && e.d1 === e.d2) dbl[e.team]++;
+      if (e.dec && e.dec.imp >= 0) imp[e.team]++;
+      if (e.owner && e.owner !== e.team && e.rent) rent[e.owner] += e.rent;
+      if (e.potout > 0) fixed[e.team] += e.potout;
+    });
+    G.S.st.forEach(v => { const o = Math.floor(v / 10); if (o) sq[o]++; });
+    const best = arr => { const m = Math.max(...arr.slice(1)); if (m <= 0) return null; return { who: arr.map((v, t) => t && v === m ? t : 0).filter(Boolean), v: m }; };
+    const list = [
+      ["🎯", "Root cause hunter", fixed, v => `Got ${money(v)} back from the pot by fixing the cause`],
+      ["💡", "Kaizen champion", imp, v => `${v} improvement${v > 1 ? "s" : ""} made`],
+      ["🏛️", "Landlord of the year", rent, v => `${money(v)} collected from other teams`],
+      ["🗑️", "Waste magnet", pot, v => `${money(v)} paid into the pot`],
+      ["🎲", "Lucky dice", dbl, v => `${v} double${v > 1 ? "s" : ""} rolled`],
+      ["🏗️", "Property tycoon", sq, v => `${v} square${v > 1 ? "s" : ""} owned`]];
+    return list.map(([ic, name, arr, say]) => { const b = best(arr); return b && b.who.length < n ? { ic, name, who: b.who, line: say(b.v) } : null; }).filter(Boolean).slice(0, 3);
+  }
+  function podium(then) {
+    const n = G.cfg.teams, dr = typeof decRank === "function" && decRank() && typeof decidePts === "function";
+    const nw = E.netWorth(G.S, G.cfg), dst = dr ? stats() : null;
+    const val = t => dr ? dst[t - 1].pts : nw[t - 1];
+    const order = Array.from({ length: n }, (_, i) => i + 1).sort((a, b) => val(b) - val(a));
+    const rank = t => 1 + order.filter(x => val(x) > val(t)).length;
+    const top = val(order[0]), tie = order.filter(t => val(t) === top);
+    const cash = isCash() && !dr, fmt = v => dr ? ptsTxt(v) + " pts" : money(v);
+    const max = Math.max(1, ...order.map(val));
+    const moods = ["happy", "smug", "neutral", "worried"];
+    const slot = t => { const k = rank(t); return `<div class="pod-col p${Math.min(k, 3)}" style="--c:${teamHex(t)}" data-t="${t}">
+        <div class="pod-char"><div class="pod-fig">${face(t, moods[Math.min(k, 4) - 1], "bust")}</div></div>
+        <div class="pod-name">${e$(teamName(t))}</div>
+        <div class="pod-amt" data-v="${val(t)}">${fmt(0)}</div>
+        ${cash ? `<div class="pod-notes">${Array.from({ length: Math.max(1, Math.round(7 * Math.max(0, val(t)) / max)) }, (_, i) => `<i style="--i:${i};--r:${(((t * 7 + i * 13) % 9) - 4) * 1.4}deg"></i>`).join("")}</div>` : ""}
+        <div class="pod-block"><b>${k}</b></div></div>`; };
+    const three = order.slice(0, 3), stage = [three[1], three[0], three[2]].filter(Boolean);
+    const rest = order.slice(3), aw = awards();
+    const el = document.createElement("div");
+    el.className = "pod"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Final standings");
+    el.innerHTML = `<div class="pod-bg"></div><div class="pod-in">
+      <header class="pod-top">${tie.length > 1 ? `<p class="pod-kick">After ${G.cfg.rounds} round${G.cfg.rounds === 1 ? "" : "s"}…</p><h2>It's a draw!</h2>` : `<p class="pod-kick">${/^you$/i.test(teamName(order[0])) ? "And the winner is… you!" : "And the winner is…"}</p><h2>${e$(teamName(order[0]))}</h2>`}<p>Final standings · ${dr ? "decisions score" : "net worth"}</p></header>
+      <div class="pod-stage">${stage.map(slot).join("")}</div>
+      ${rest.length ? `<div class="pod-rest">${rest.map(t => `<div class="pod-row" style="--c:${teamHex(t)}"><b>${rank(t)}</b><span class="sk-fc">${face(t, "worried", "head")}</span><span>${e$(teamName(t))}</span><em>${fmt(val(t))}</em></div>`).join("")}</div>` : ""}
+      ${aw.length ? `<div class="pod-awards">${aw.map((a, i) => `<div class="pod-aw" style="--i:${i}"><span class="pod-awi">${a.ic}</span><div><small>${e$(a.name)}</small><b>${a.who.map(t => e$(teamName(t))).join(" & ")}</b><span>${e$(a.line)}</span></div></div>`).join("")}</div>` : ""}
+      <div class="pod-foot"><button class="primary pod-go">See the results</button></div></div>`;
+    document.body.appendChild(el);
+    let done = false;
+    const close = () => { if (done) return; done = true; BACK.splice(BACK.indexOf(close), 1); el.classList.add("out"); setTimeout(() => { el.remove(); then(); }, 260); };
+    BACK.push(close);
+    el.querySelector(".pod-go").addEventListener("click", close);
+    // the money counts up once each block is up
+    el.querySelectorAll(".pod-amt").forEach((a, i) => {
+      const v = +a.dataset.v, col = a.closest(".pod-col"), k = col ? +col.className.match(/p(\d)/)[1] : 3, delay = still ? 0 : [0, 1250, 650, 300][k];
+      if (still) { a.textContent = fmt(v); return; }
+      setTimeout(() => {
+        const t0 = performance.now(), D = 1100;
+        const step = now => { const q = Math.min(1, (now - t0) / D); a.textContent = fmt(Math.round(v * (1 - Math.pow(1 - q, 3)))); if (q < 1) requestAnimationFrame(step); };
+        requestAnimationFrame(step); snd(k === 1 ? "jackpot" : "coins"); buzz(k === 1 ? [20, 40, 30] : 10);
+      }, delay + 350);
+    });
+    if (!still) setTimeout(() => { try { confetti(["#B4F03C", "#FFD23F", "#EEF1FA", teamHex(order[0])], 120); } catch (e) {} }, 1700);
+    setTimeout(() => { const b = el.querySelector(".pod-go"); if (b) b.focus(); }, 400);
+  }
+  const origFinal = window.showFinal;
+  if (typeof origFinal === "function") {
+    window.showFinal = function () {
+      const key = G.cfg && (G.cfg.code + "|" + G.startedAt);
+      if (G.cfg && isOver() && !story() && !(typeof TEST !== "undefined" && TEST.on) && G.cfg.teams > 1 && G.podKey !== key) {
+        G.podKey = key; const args = arguments;
+        try { return podium(() => origFinal.apply(this, args)); } catch (e) {}
+      }
+      return origFinal.apply(this, arguments);
+    };
+  }
+
+  /* ---------- the board: owners' faces on their squares, a hop for every step, a squash and a puff of dust on landing ---------- */
+  const origBoard = window.renderBoard;
+  if (typeof origBoard === "function") window.renderBoard = function (V) {
+    const r = origBoard.apply(this, arguments);
+    try {
+      if (!story() && V && V.st) for (let i = 0; i < 40; i++) {
+        const el = document.querySelector(`.tile[data-i="${i}"]`); if (!el) continue;
+        const owner = Math.floor(V.st[i] / 10); let b = el.querySelector(".sk-own");
+        if (owner > 0) {
+          const key = owner + "|" + teamName(owner);
+          if (!b) { b = document.createElement("span"); b.className = "sk-own"; b.setAttribute("aria-hidden", "true"); el.appendChild(b); }
+          if (b.dataset.k !== key) { b.dataset.k = key; b.style.setProperty("--c", teamHex(owner)); b.innerHTML = face(owner, "happy", "head"); }
+          const own = el.querySelector(".pr .own"), sm = own && own.querySelector(".sm");
+          if (own) { own.classList.toggle("sk-dot", !!sm && sm.textContent.trim() === "●"); if (!own.querySelector(".sk-of")) own.insertAdjacentHTML("afterbegin", `<span class="sk-of">${face(owner, "happy", "head")}</span>`); }
+        } else if (b) b.remove();
+      }
+    } catch (e) {}
+    return r;
+  };
+  const origTokens = window.renderTokens;
+  if (typeof origTokens === "function") window.renderTokens = function () {
+    const r = origTokens.apply(this, arguments);
+    try { if (G.anim && !still) { const c = document.querySelector(`[data-tk="${G.anim.pos}"]`); if (c) { c.classList.remove("sk-step"); void c.offsetWidth; c.classList.add("sk-step"); } } } catch (e) {}
+    return r;
+  };
+  function land(pos) {
+    if (still) return;
+    const c = document.querySelector(`[data-tk="${pos}"]`), tile = c && c.closest(".tile"); if (!c || !tile) return;
+    c.classList.remove("sk-step", "sk-land"); void c.offsetWidth; c.classList.add("sk-land");
+    setTimeout(() => c.classList.remove("sk-land"), 500);
+    const r = c.getBoundingClientRect(), sz = Math.max(18, Math.min(46, tile.getBoundingClientRect().width * .7));
+    const d = document.createElement("div");
+    d.className = "sk-dust"; d.style.left = r.left + r.width / 2 + "px"; d.style.top = r.top + r.height / 2 + "px"; d.style.setProperty("--s", sz + "px");
+    d.innerHTML = Array.from({ length: 6 }, (_, k) => `<i style="--a:${k * 60 + 15}deg"></i>`).join("");
+    document.body.appendChild(d); setTimeout(() => d.remove(), 700);
+    buzz(12);
+  }
+  const origWalk = window.walk;
+  if (typeof origWalk === "function") window.walk = async function (V, t, from, steps, dir) {
+    const r = await origWalk.apply(this, arguments);
+    try { if (steps) land((((from + dir * steps) % 40) + 40) % 40); } catch (e) {}
+    return r;
+  };
+
+  /* ---------- Career shop: spend coins on outfits for your character ----------
+     What you own and what you're wearing live in the Career save (K.shop). Wearing an outfit changes your character
+     everywhere (menu, Career, your face on the board); taking it off puts back exactly what you had. */
+  const SHOP = [
+    { id: "party", name: "Month end party", price: 150, blurb: "Party hat. Someone's brought a cake.", look: { hat: "party", hatc: "#F06BA8", top: "tee", topc: "#F2C94C" } },
+    { id: "gi", name: "Dojo gi", price: 200, blurb: "A proper karate gi. Wear your belt with pride.", look: { hat: "none", top: "gi", topc: "#FFFFFF", bottoms: "joggers", botc: "#F4F4F4", shoes: "trainers", shoec: "#4F4F4F" } },
+    { id: "chef", name: "Canteen legend", price: 250, blurb: "Chef's whites. Standard work, but for bacon rolls.", look: { hat: "chef", top: "tee", topc: "#FFFFFF", bottoms: "chinos", botc: "#4F4F4F" } },
+    { id: "viking", name: "Kaizen Viking", price: 300, blurb: "Horns on. Raiding waste wherever it hides.", look: { hat: "viking", top: "jumper", topc: "#8B5E3C", bottoms: "joggers", botc: "#4F4F4F", shoes: "boots" } },
+    { id: "grad", name: "Graduation day", price: 350, blurb: "Mortarboard and gown. You passed the Green Belt. Probably.", look: { hat: "grad", hatc: "#FFD23F", top: "hoodie", topc: "#1E1E24", bottoms: "chinos", botc: "#1E1E24", shoes: "smart" } },
+    { id: "tophat", name: "Boardroom boss", price: 450, blurb: "Top hat and tie. Signs off the business case.", look: { hat: "tophat", hatc: "#E5484D", top: "shirt", topc: "#FFFFFF", tiec: "#1F3A93", bottoms: "chinos", botc: "#1E1E24", shoes: "smart" } },
+    { id: "crown", name: "Royal visit", price: 600, blurb: "The crown. For a ribbon-cutting on the new canteen.", look: { hat: "crown", top: "shirt", topc: "#FFFFFF", tiec: "#9B51E0", bottoms: "chinos", botc: "#1F3A93", shoes: "smart" } }];
+  const PROFILE = "ci-app-profile-v1", CAREER = "ci-app-career-v1";
+  const career = () => typeof appCareer === "function" ? appCareer() : null;
+  const shopState = () => { const K = career(); if (!K) return null; if (!K.shop) K.shop = { own: [], wear: null, prev: null }; return K.shop; };
+  const saveAll = () => { try { const K = career(), me = typeof appMe === "function" && appMe(); if (K) localStorage.setItem(CAREER, JSON.stringify(K)); if (me) localStorage.setItem(PROFILE, JSON.stringify(me)); } catch (e) {} };
+  function takeOff() {
+    const S = shopState(), me = appMe(); if (!S || !me || !S.wear) return;
+    if (S.prev) Object.entries(S.prev).forEach(([k, v]) => { if (v === "-") delete me.look[k]; else me.look[k] = v; });
+    S.wear = null; S.prev = null;
+  }
+  function wear(id) {
+    const S = shopState(), me = appMe(), it = SHOP.find(x => x.id === id); if (!S || !me || !it) return;
+    takeOff();
+    S.prev = {}; Object.keys(it.look).forEach(k => { S.prev[k] = k in me.look ? me.look[k] : "-"; });  // "-": you didn't have one
+    Object.assign(me.look, it.look); S.wear = id;
+  }
+  function refreshMe() {  // redraw everything that shows your character
+    try { faceCacheClear(); } catch (e) {}
+    try { if (typeof HOME !== "undefined" && HOME.on && typeof showHome === "function" && !document.getElementById("car")) showHome(HOME.mode === "play" ? "menu" : HOME.mode); } catch (e) {}
+    try { const car = document.querySelector("#car .car-av"); if (car && typeof CH !== "undefined") car.innerHTML = CH.svg(Object.assign({}, appMe().look, { belt: typeof appBelt === "function" ? appBelt() : null }), { crop: "bust", mood: "happy" }); } catch (e) {}
+    try { if (G.cfg && !(typeof HOME !== "undefined" && HOME.on)) renderAll(); } catch (e) {}
+  }
+  function openShop() {
+    const K = career(), me = typeof appMe === "function" && appMe(); if (!K || !me) return;
+    const S = shopState();
+    let el = document.getElementById("sk-shop"); if (el) el.remove();
+    el = document.createElement("div"); el.id = "sk-shop"; el.className = "sk-shop"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Shop");
+    const belt = typeof appBelt === "function" ? appBelt() : null;
+    const draw = (flash) => {
+      el.innerHTML = `<header class="sk-shop-top"><h2>🛍️ Shop</h2><span class="sk-coins">🪙 ${Number(K.coins).toLocaleString("en-GB")}</span><button class="cc-x" data-shop="close" aria-label="Close">✕</button></header>
+        <p class="sk-shop-lead">Outfits for your character. Earn coins with stars in Career missions and belt exams. Buy once, wear any time.</p>
+        <div class="sk-shop-grid">${SHOP.map(it => {
+          const own = S.own.includes(it.id), on = S.wear === it.id, short = it.price - K.coins;
+          const look = Object.assign({}, me.look, it.look, { belt });
+          return `<div class="sk-item ${on ? "on" : ""} ${flash === it.id ? "flash" : ""}"><div class="sk-item-pv">${CH.svg(look, { crop: "bust", mood: on ? "happy" : "smug" })}${on ? `<span class="sk-wearing">Wearing</span>` : ""}</div>
+            <b>${e$(it.name)}</b><small>${e$(it.blurb)}</small>
+            ${own ? `<button class="cc-btn ${on ? "ghost" : ""}" data-shop="${on ? "off" : "wear"}" data-id="${it.id}">${on ? "Take it off" : "Wear it"}</button>`
+              : `<button class="cc-btn ${short > 0 ? "ghost" : ""}" data-shop="buy" data-id="${it.id}" ${short > 0 ? "disabled" : ""}>🪙 ${it.price}${short > 0 ? ` · need ${short} more` : " · Buy"}</button>`}</div>`;
+        }).join("")}</div>`;
+    };
+    draw();
+    document.body.appendChild(el);
+    const close = () => { const i = BACK.indexOf(close); if (i >= 0) BACK.splice(i, 1); el.remove(); };
+    BACK.push(close);
+    el.addEventListener("click", ev => {
+      const b = ev.target.closest("[data-shop]"); if (!b) return;
+      const a = b.dataset.shop, id = b.dataset.id, it = SHOP.find(x => x.id === id);
+      if (a === "close") return close();
+      if (a === "buy" && it && K.coins >= it.price && !S.own.includes(id)) { K.coins -= it.price; S.own.push(id); wear(id); snd("jackpot"); buzz([20, 40, 30]); saveAll(); refreshMe(); draw(id); return; }
+      if (a === "wear" && it) { wear(id); snd("tada"); buzz(15); saveAll(); refreshMe(); draw(id); return; }
+      if (a === "off") { takeOff(); snd("tick"); saveAll(); refreshMe(); draw(); }
+    });
+  }
+  // a Shop button on the Career screen
+  new MutationObserver(() => {
+    const kp = document.querySelector("#car .car-me .car-who");
+    if (kp && !kp.querySelector(".sk-shop-btn")) {
+      const b = document.createElement("button"); b.className = "cc-btn sk-shop-btn"; b.type = "button";
+      const S = shopState(), it = S && S.wear && SHOP.find(x => x.id === S.wear);
+      b.innerHTML = `🛍️ Shop${it ? ` <small>· wearing ${e$(it.name)}</small>` : ""}`;
+      b.addEventListener("click", openShop); kp.appendChild(b);
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+
+  /* ---------- board colours: the table, panels and lines behind the board (the squares stay paper, so they're always easy to read) ---------- */
+  const THEMES = [["navy", "Classic navy", "#10173A", "#33407F"], ["blueprint", "Blueprint", "#0E2A52", "#3F74BD"], ["felt", "Card table", "#0F2E22", "#2F6A55"],
+    ["night", "Night shift", "#0B0D14", "#3A4256"], ["plum", "Plum", "#24133A", "#5A3C84"], ["brick", "Brick", "#2E1613", "#6E3D32"]];
+  const themeNow = () => { try { const t = localStorage.getItem("ci-app-theme"); return THEMES.some(x => x[0] === t) ? t : "navy"; } catch (e) { return "navy"; } };
+  const applyTheme = id => { if (id === "navy") delete document.documentElement.dataset.skTheme; else document.documentElement.dataset.skTheme = id; };
+  applyTheme(themeNow());
+
   /* ---------- settings: haptics on or off ---------- */
   const origSettings = window.showSettings;
   if (typeof origSettings === "function") {
@@ -414,6 +699,16 @@
           row.className = "sk-set";
           row.innerHTML = `<button class="chip" data-sk-hap>${SK.haptics ? "📳 Vibration: on" : "📴 Vibration: off"}</button><span class="note">Little buzzes when you tap, roll and land.</span>`;
           body.insertBefore(row, body.firstChild);
+          const th = document.createElement("div");
+          th.className = "sk-set sk-themes";
+          th.innerHTML = `<span class="lab">Board colours</span><div class="sk-sw">${THEMES.map(([id, name, a, l]) => `<button class="sk-swb ${themeNow() === id ? "on" : ""}" data-sk-theme="${id}" style="--a:${a};--l:${l}" aria-pressed="${themeNow() === id}"><i></i>${e$(name)}</button>`).join("")}</div>`;
+          row.after(th);
+          th.addEventListener("click", ev => {
+            const t = ev.target.closest("[data-sk-theme]"); if (!t) return;
+            try { localStorage.setItem("ci-app-theme", t.dataset.skTheme); } catch (e) {}
+            applyTheme(t.dataset.skTheme); buzz(10); snd("tick");
+            th.querySelectorAll("[data-sk-theme]").forEach(x => { const on = x === t; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
+          });
           row.querySelector("button").addEventListener("click", ev => {
             SK.haptics = !SK.haptics;
             try { localStorage.setItem("ci-app-haptics", SK.haptics ? "on" : "off"); } catch (e) {}
@@ -427,5 +722,5 @@
   }
 
   // a test hook for the automated checks
-  window.__skin = { bigRoll, ceoWalk, auditorPop, face, lookFor, isCash, noteBurst, pop, banner: () => { TURN.last = ""; maybeBanner(); } };
+  window.__skin = { bigRoll, ceoWalk, auditorPop, face, lookFor, isCash, noteBurst, pop, podium, awards, openShop, SHOP, banner: () => { TURN.last = ""; maybeBanner(); } };
 })();

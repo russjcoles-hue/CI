@@ -45,6 +45,7 @@
   window.appBack = function () {
     var q = function (s) { return document.querySelector(s); };
     try {
+      if (window.__skinBack && window.__skinBack()) return true;  // the app skin's own screens (podium, shop)
       if (q(".car-intro")) { var go = q('.car-intro [data-car="introgo"]'); if (go) go.click(); return true; }
       if (q("#cc")) { var x = q('#cc [data-ccact="cancel"]'); if (x) x.click(); return true; }
       if (q("#car")) { var c = q("#car .cc-x"); if (c) c.click(); return true; }
