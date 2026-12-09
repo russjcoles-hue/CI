@@ -4789,7 +4789,7 @@ function coinBurst(from, n = 40) {
       ctx.save(); ctx.translate(p.x, p.y); ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - .6) / .4); ctx.scale(sx, 1);
       ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fillStyle = "#FFD23F"; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, p.r * .68, 0, Math.PI * 2); ctx.strokeStyle = "#D99A0B"; ctx.lineWidth = 2; ctx.stroke();
-      if (sx > .55) { ctx.fillStyle = "#B8780A"; ctx.font = `800 ${p.r * 1.1}px "Bricolage Grotesque", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("£", 0, p.r * .08); }
+      if (sx > .55) { ctx.fillStyle = "#B8780A"; ctx.font = `800 ${p.r * 1.1}px "Bricolage Grotesque", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(curNow().coin, 0, p.r * .08); }
       ctx.restore();
     });
     if (k < 1) requestAnimationFrame(frame); else cv.remove();
@@ -9208,7 +9208,9 @@ function showSetup(first, keep) {
   if (typeof HOME !== "undefined" && HOME.on) HM_TOP = "setup";
   openOv(sheetHead("New game", "Set up the table", canClose) + `<div class="sheet-body"><div class="setup-grid">
     <section id="su-left"><h3>Teams</h3><div class="seg">${[2, 3, 4].map(n => `<button data-su="teams" data-v="${n}">${n} teams</button>`).join("")}</div>
-      <div class="seg su-cpu"><button data-su="cpu" data-v="0">All people</button><button data-su="cpu" data-v="1">🤖 Team 1 vs the computer</button></div><div class="su-rows" id="su-rows"></div></section>
+      <div class="seg su-cpu"><button data-su="cpu" data-v="0">All people</button><button data-su="cpu" data-v="1">🤖 Team 1 vs the computer</button></div><div class="su-rows" id="su-rows"></div>
+      <div class="field su-chars" style="margin-top:1em"><span class="lab">Characters</span><div class="seg"><button data-su="chars" data-v="0">Off</button><button data-su="chars" data-v="1">🧑‍🎨 Everyone makes their own</button></div>
+        <small class="note" id="su-chars-note"></small></div></section>
     <section style="display:grid;gap:1em;align-content:start">
       <div class="field su-board"><span class="lab">Board</span><div class="seg wrap">${Object.values(THEMES).filter(t => onBoard(t.id)).map(t => `<button data-su="theme" data-v="${t.id}">${esc(t.name)}</button>`).join("")}${onBoard("ind") ? `<button data-su="theme" data-v="ind">🧭 Induction</button>` : ""}</div>
         <details class="su-obj" id="su-obj"><summary>What this board teaches</summary><div id="su-obj-list"></div></details></div>
@@ -9241,6 +9243,10 @@ function drawSetup() {
   document.querySelectorAll('[data-su="cpu"]').forEach(b => b.classList.toggle("on", (b.dataset.v === "1") === !!(SU.cpu && SU.cpu.length)));
   document.querySelectorAll('[data-su="mode"]').forEach(b => b.classList.toggle("on", b.dataset.v === SU.mode));
   document.querySelectorAll('[data-su="pauses"]').forEach(b => b.classList.toggle("on", (b.dataset.v === "1") === !!SU.pauses));
+  document.querySelectorAll('[data-su="chars"]').forEach(b => b.classList.toggle("on", (b.dataset.v === "1") === !!SU.chars));
+  { const cn = $("#su-chars-note"), solo = SU.cpu && SU.cpu.length; if (cn) cn.textContent = SU.chars
+      ? (solo ? "Before the first roll you make a character for your piece. The computer's teams get their own." : `Before the first roll, each of the ${SU.teams} teams makes a character and picks a name. Pass the device round. Just for this game.`)
+      : "Off: every team gets a ready-made character."; }
   document.querySelectorAll('[data-su="timer"]').forEach(b => b.classList.toggle("on", +b.dataset.v === (+SU.timer || 0)));
   if (!Array.isArray(SU.pieces) || SU.pieces.length < 4) SU.pieces = [0, 1, 2, 3];
   document.querySelectorAll('[data-su="quiz"]').forEach(b => b.classList.toggle("on", b.dataset.v === (SU.quiz || "off")));
@@ -9322,6 +9328,7 @@ function setupAction(el) {
   if (k === "mode" && SU.mode !== el.dataset.v) { SU.mode = el.dataset.v; SU.rounds = SU.mode === "full" ? 12 : 8; if (SU.mode === "full") SU.auditor = true; }
   if (k === "aud") SU.auditor = el.dataset.v === "1";
   if (k === "pauses") SU.pauses = el.dataset.v === "1";
+  if (k === "chars") SU.chars = el.dataset.v === "1";
   if (k === "timer") SU.timer = +el.dataset.v;
   if (k === "rolloff") SU.rolloff = el.dataset.v === "1";
   if (k === "piece") { const t = +el.dataset.t, used = SU.pieces.slice(0, SU.teams); let p = SU.pieces[t - 1]; for (let i = 1; i <= PIECES.length; i++) { const c = (p + i) % PIECES.length; if (!used.includes(c)) { SU.pieces[t - 1] = c; break; } } }
@@ -9359,9 +9366,31 @@ function startFromSetup() {
                 pay: n($("#su-pay").value), code: SU.code, dyk: $("#su-dyk").value, timer: +SU.timer || 0, pieces: SU.pieces.slice(0, 4), finishBy: SU.mode === "full" ? (SU.finishBy || "") : "", mode: SU.mode, auditor: SU.mode === "full" && !!SU.auditor,
                 auditorName: SU.auditorName, pauses: !!SU.pauses, session: ($("#su-session").value || "").trim().slice(0, 40), quiz: SU.quiz === "on" ? "on" : "off", qpacks: (SU.qpacks || ["lean"]).slice(), theme: SU.theme || "ci", wfix: SU.wfix !== false, opts: true, fuWait: SU.cpu && SU.cpu.length ? 1 : 2 };
   while (cfg.names.length < 4) cfg.names.push(themeOf(cfg).teams[cfg.names.length] || C.defaults.names[cfg.names.length]);
-  if (SU.test) { newGame(cfg); enterTest(); return; }
-  if (cfg.mode === "full" && SU.rolloff !== false && cfg.teams > 1) return showRollOff(cfg);
-  newGame(cfg);
+  cfg.chars = !!SU.chars;
+  const go = () => {
+    if (SU.test) { newGame(cfg); enterTest(); return; }
+    if (cfg.mode === "full" && SU.rolloff !== false && cfg.teams > 1) return showRollOff(cfg);
+    newGame(cfg);
+  };
+  if (cfg.chars && !SU.test && typeof openCreator === "function") return teamChars(cfg, SU.looks || {}, go);
+  go();
+}
+/* Characters on: each team that isn't the computer makes a character (and can rename the team) before the game starts.
+   Kept in the game's settings by team name, so they follow the team through the roll-off, saves and rematches */
+function teamChars(cfg, prev, done) {
+  const ppl = []; for (let t = 1; t <= cfg.teams; t++) if (!(cfg.cpu || []).includes(t)) ppl.push(t);
+  cfg.looks = {}; let i = 0;
+  const me = typeof appMe === "function" && appMe();
+  const next = () => {
+    if (i >= ppl.length) { SU.looks = cfg.looks; return done(); }
+    const t = ppl[i++], nm = cfg.names[t - 1], many = ppl.length > 1;
+    const look = prev[nm] || (t === ppl[0] && me && me.look) || null;
+    openCreator(false, { title: many ? `${nm}: your character` : "Your character for this game", sub: many ? `Team ${i} of ${ppl.length}. Pass it on when you're done. ✕ skips (you get a ready-made one).` : "Just for this game. ✕ skips it.",
+      name: nm, nameLabel: "Team name", look, saveLabel: i < ppl.length ? "Next team" : "Start the game",
+      onSave: (name, lk) => { const taken = cfg.names.some((x, j) => j !== t - 1 && j < cfg.teams && x.toLowerCase() === name.toLowerCase()); if (!taken) cfg.names[t - 1] = name; cfg.looks[cfg.names[t - 1]] = lk; next(); },
+      onCancel: () => next() });
+  };
+  next();
 }
 
 /* ================= page capabilities: Claude voice, saving files, shared high scores ================= */
@@ -9639,6 +9668,7 @@ window.__ci = { showSetupAgain: () => showSetup(true, true), showResults, showSt
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 .cc-top { display: flex; align-items: center; gap: 12px; padding: 12px 16px 6px; }
 .cc-top h2 { margin: 0; font: 800 26px/1.1 var(--display, "Bricolage Grotesque", sans-serif); }
+.cc-top .cc-sub { display: block; margin-top: 6px; font: 600 14px/1.35 var(--body, "Figtree", sans-serif); color: #B9C2E6; letter-spacing: 0; }
 .cc-x { margin-left: auto; width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; font-size: 18px; }
 .cc-main { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
 .cc-left { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; padding: 0 16px 8px; }
@@ -10048,15 +10078,19 @@ const CH = (() => {
     el.querySelector(".cc-body").innerHTML = tab[2].map(s => sectionHtml(CC.look, s)).join("");
     if (keepScroll) el.querySelector(".cc-body").scrollTop = y;
   }
-  window.openCreator = function (first) {
-    CC = { look: Object.assign({}, CH.DEFAULT, ME ? ME.look : Object.assign(CH.random(), { hat: "none", glasses: "none" })), tab: "face", mood: 0, first: !!first };
+  // opts (optional): { title, sub, name, look, saveLabel, onSave(name, look), onCancel, after } makes a character for someone else,
+  // or (with after) carries on once you've made yours
+  window.openCreator = function (first, opts) {
+    opts = opts || null;
+    const other = !!(opts && opts.onSave);
+    CC = { look: Object.assign({}, CH.DEFAULT, opts && opts.look ? opts.look : ME && !other ? ME.look : Object.assign(CH.random(), { hat: "none", glasses: "none" })), tab: "face", mood: 0, first: !!first, opts };
     let el = document.getElementById("cc"); if (el) el.remove();
     el = document.createElement("div"); el.id = "cc"; el.className = "cc"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Make your character");
-    el.innerHTML = `<header class="cc-top"><h2>${first ? "Make your character" : "Your character"}</h2>${first ? "" : `<button class="cc-x" data-ccact="cancel" aria-label="Close without saving">✕</button>`}</header>
+    el.innerHTML = `<header class="cc-top"><h2>${opts && opts.title ? e$(opts.title) : first ? "Make your character" : "Your character"}${opts && opts.sub ? `<small class="cc-sub">${e$(opts.sub)}</small>` : ""}</h2>${first && !(opts && opts.onCancel) ? "" : `<button class="cc-x" data-ccact="cancel" aria-label="Close without saving">✕</button>`}</header>
       <div class="cc-main"><div class="cc-left"><button class="cc-pv" data-ccact="mood" aria-label="Your character: tap to change the face"></button>
-        <div class="cc-namebox"><label for="cc-name">Username</label><input id="cc-name" maxlength="16" autocomplete="off" placeholder="What do we call you?" value="${e$(ME ? ME.name : "")}"></div></div>
+        <div class="cc-namebox"><label for="cc-name">${other ? (opts.nameLabel ? e$(opts.nameLabel) : "Name") : "Username"}</label><input id="cc-name" maxlength="${other ? 24 : 16}" autocomplete="off" placeholder="${other ? "Their name" : "What do we call you?"}" value="${e$(opts && opts.name != null ? opts.name : ME ? ME.name : "")}"></div></div>
       <div class="cc-right"><nav class="cc-tabs" aria-label="Parts"></nav><div class="cc-body"></div></div></div>
-      <footer class="cc-foot"><button class="cc-btn ghost" data-ccact="random">🎲 Randomise</button><button class="cc-btn" data-ccact="save">${first ? "Let's go" : "Save"}</button></footer>`;
+      <footer class="cc-foot"><button class="cc-btn ghost" data-ccact="random">🎲 Randomise</button><button class="cc-btn" data-ccact="save">${opts && opts.saveLabel ? e$(opts.saveLabel) : first ? "Let's go" : "Save"}</button></footer>`;
     document.body.appendChild(el); draw();
     if (first) setTimeout(() => { const i = document.getElementById("cc-name"); if (i && !("ontouchstart" in window)) i.focus(); }, 300);
   };
@@ -10070,11 +10104,14 @@ const CH = (() => {
     const a = b.dataset.ccact;
     if (a === "mood") { CC.mood++; draw(true); return; }
     if (a === "random") { CC.look = Object.assign({}, CH.DEFAULT, CH.random()); draw(true); return; }
-    if (a === "cancel") { closeCreator(); return; }
+    if (a === "cancel") { const o = CC.opts; closeCreator(); if (o && o.onCancel) o.onCancel(); return; }
     if (a === "save") {
-      const inp = document.getElementById("cc-name"), name = (inp.value || "").trim().replace(/\s+/g, " ").slice(0, 16);
-      if (!name) { inp.classList.add("bad"); inp.focus(); inp.placeholder = "Pick a username first"; return; }
+      const o = CC.opts, other = !!(o && o.onSave);
+      const inp = document.getElementById("cc-name"), name = (inp.value || "").trim().replace(/\s+/g, " ").slice(0, other ? 24 : 16);
+      if (!name) { inp.classList.add("bad"); inp.focus(); inp.placeholder = other ? "Give them a name first" : "Pick a username first"; return; }
+      if (other) { const look = CC.look; closeCreator(); o.onSave(name, look); return; }
       ME = { name, look: CC.look, created: (ME && ME.created) || Date.now(), v: 1 }; saveP(ME); closeCreator();
+      if (o && o.after) { o.after(); return; }
       if (typeof HOME !== "undefined" && HOME.on) showHome(HOME.mode === "play" ? "menu" : HOME.mode); else cameo();
     }
   });
@@ -10083,8 +10120,10 @@ const CH = (() => {
   /* ---------- your character on the main menu ---------- */
   const HELLO = [n => `Alright, ${n}?`, n => `Morning, ${n}.`, n => `Ready, ${n}?`, n => `Let's fix something, ${n}.`, n => `${n}! Kettle's on.`, n => `Go on then, ${n}.`];
   function cameo() {
-    const home = document.getElementById("home"); if (!home || home.hidden || !ME) return;
+    const home = document.getElementById("home"); if (!home || home.hidden) return;
     let c = home.querySelector(".me-stand"); if (c) c.remove();
+    const foot0 = home.querySelector(".hm-foot");
+    if (!ME) { if (foot0 && !foot0.querySelector(".pn-link")) foot0.insertAdjacentHTML("afterbegin", `<button class="hm-news pn-link" data-act="patch-notes">📋 Patch notes <span class="pn-v">v${PATCH[0].v}</span></button>`); return; }
     const h = new Date().getHours(), lines = HELLO.filter((f, i) => i !== 1 || h < 12);
     c = document.createElement("button"); c.className = "me-stand"; c.setAttribute("aria-label", `${ME.name}: change your character`);
     c.innerHTML = `<span class="me-say">${e$(lines[Math.floor(Math.random() * lines.length)](ME.name))}</span>${CH.svg(myLook(), { mood: "happy" })}<span class="me-tag">${e$(ME.name)}</span>`;
@@ -10132,6 +10171,14 @@ const CH = (() => {
 
   /* ---------- patch notes: what changed in each update, biggest first ---------- */
   const PATCH = [
+    { v: "0.6", date: "9 December 2026", title: "Cash, characters and a tidy-up",
+      sum: "Money looks like money now: banknotes on the scores, notes flying between teams, + and − pops when it changes, and a shower of notes on the big wins. The character maker waits until you open Career, and a new Characters switch in setup lets every team make their own for that game. Every popup has been checked on phones (both ways round) and big screens, and the ones that misbehaved are fixed.",
+      major: ["New: cash looks like cash. Each team's money is a banknote, notes (not coins) fly between teams, the pot and the bank, a +£ or −£ pops over the money when it changes, and the big wins rain notes. Only on boards that count money: HSEQ stays on points and looks the same as before.",
+        "New: Characters switch in game setup (under the teams). Turn it on and, before the first roll, each team that isn't the computer makes a character and can rename the team. Pass the device round. ✕ skips a team, which gets a ready-made one. The characters are just for that game, and they come back if you play the same teams again.",
+        "Change: the character maker no longer opens when the app starts. It opens the first time you tap Career, then takes you straight into Career. Cancel and you're back on the menu."],
+      minor: ["Fix: on a phone on its side, the big roll, the Your turn banner and the cast were too big for the screen. They now fit, with the total beside the dice tray.",
+        "Fix: the CEO and the security guard no longer stand in front of a card or a choice. If one opens while they're walking past, they slip away.", "Fix: the CEO, the guard, the Your turn banner and the speech bubbles no longer block taps. A tap goes through to the game (tapping the CEO still gets you another line)."],
+      small: ["New: the pot shows a bundle of notes.", "New: money amounts on the card moments are banknotes: green for money in, red for money out.", "Fix: the coin shower drew a £ on its coins even on points boards. It shows the board's own symbol now.", "Change: on a narrow phone with four teams, the banknotes slim down so the whole amount fits."] },
     { v: "0.5", date: "9 December 2026", title: "Graphics overhaul",
       sum: "The app looks and feels much more like a proper game now: a big dice moment when you roll, faces for every team, a Your turn banner, new buttons, a picture on every Kaizen and Firefighting card, and a couple of new faces around the office.",
       major: ["New: rolling the dice. Your character throws two big dice into a felt tray, they tumble, bounce and land, then the total pops up. Doubles get confetti. Tap to skip.", "New: every team has a face. Yours is your own character; the computer teams get their own made-up ones. They show on the scores and the turn panel, and look smug when they're winning and worried when they're in the red.",
@@ -10172,7 +10219,7 @@ const CH = (() => {
   if (typeof SET_ACTS === "object") SET_ACTS["patch-notes"] = () => showPatchNotes();
 
   /* ---------- first run ---------- */
-  const firstRun = () => { if (!ME) openCreator(true); else cameo(); };
+  const firstRun = () => cameo();  // the character creator waits until you open Career (or Settings, You)
   if (document.readyState === "complete") setTimeout(firstRun, 400); else addEventListener("load", () => setTimeout(firstRun, 400));
 })();
 
@@ -10443,7 +10490,12 @@ const CH = (() => {
     return list;
   };
   const _act = window.homeAct;
-  if (typeof _act === "function") window.homeAct = function (k) { if (k === "career") return open(); return _act.apply(this, arguments); };
+  // Career needs your character: the first time you open it, make one, then carry straight on into Career
+  const gate = () => (typeof appMe === "function" && !appMe() && typeof openCreator === "function")
+    ? openCreator(true, { title: "Make your character", sub: "This is you in Career mode. You can change it any time.", saveLabel: "Start my career", onCancel: () => {}, after: () => { try { if (typeof HOME !== "undefined" && HOME.on) hmMenuRefresh(); } catch (e) {} open(); } })
+    : open();
+  window.openCareer = gate;
+  if (typeof _act === "function") window.homeAct = function (k) { if (k === "career") return gate(); return _act.apply(this, arguments); };
   try { if (typeof HOME !== "undefined" && HOME.on) hmMenuRefresh(); } catch (e) {}  // the menu was drawn before this loaded: add Career to it
   addEventListener("load", () => { try { if (typeof HOME !== "undefined" && HOME.on) hmMenuRefresh(); } catch (e) {} });
   // a mission saved mid-game: put the goals button back

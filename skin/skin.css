@@ -58,7 +58,7 @@
 .br.out { opacity: 0; transition: opacity .22s; }
 
 /* ---------- your turn ---------- */
-.yt { position: fixed; left: 0; right: 0; top: 36%; z-index: 63; overflow: hidden; padding: 40px 0 20px; pointer-events: auto; }
+.yt { position: fixed; left: 0; right: 0; top: 36%; z-index: 63; overflow: hidden; padding: 40px 0 20px; pointer-events: none; }
 .yt-band { display: flex; align-items: center; gap: 14px; margin: 0 -12px; padding: 8px 28px; background: linear-gradient(90deg, var(--c), #141B3A 140%); border-block: 4px solid #141B3A;
   transform: skewY(-4deg); box-shadow: 0 14px 34px rgba(0, 0, 0, .45); animation: skBandIn .45s cubic-bezier(.2, 1.2, .4, 1) both; }
 .yt-char { width: clamp(76px, 22vw, 120px); margin: -46px 0 -14px; flex: none; }
@@ -75,10 +75,11 @@
   padding: .55em .8em; border-radius: 14px; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); pointer-events: auto; animation: skPop .35s cubic-bezier(.2, 1.6, .4, 1) both; }
 .cast-say::after { content: ""; position: absolute; left: 16px; bottom: -13px; border: 7px solid transparent; border-top-color: var(--ink); border-left-color: var(--ink); }
 .cast-say small { display: block; font: 800 .72rem var(--body); color: #5E35B1; letter-spacing: .02em; }
-.cast.aud { left: max(1vw, 6px); width: clamp(92px, 24vw, 170px); animation: skUp .45s cubic-bezier(.2, 1.3, .4, 1) both; }
+.cast.aud { left: max(1vw, 6px); width: clamp(84px, min(24vw, 36vh), 170px); animation: skUp .45s cubic-bezier(.2, 1.3, .4, 1) both; }
 .cast.aud.out { animation: skDown .3s ease-in forwards; }
 .cast-fig { display: block; width: 100%; height: auto; overflow: visible; transform-origin: 50% 100%; animation: skNod 1.4s ease-in-out infinite; }
-.cast.walk { left: 0; width: clamp(88px, 22vw, 150px); pointer-events: auto; cursor: pointer; will-change: transform; }
+.cast.walk { left: 0; width: clamp(80px, min(22vw, 34vh), 150px); will-change: transform; }
+.cast .cast-say { pointer-events: none; }  /* the cast never gets in the way of a tap: taps go through to the game (the CEO still hears them) */
 .cast.walk .cast-say { left: 40%; max-width: min(58vw, 260px); }
 .cast.guard .cast-say { max-width: min(56vw, 250px); }
 .cast.guard .cast-say { left: auto; right: 40%; }
@@ -144,3 +145,82 @@
 @media (prefers-reduced-motion: reduce) {
   .br *, .yt *, .cast *, .splash *, .sk-press { animation: none !important; transition: none !important; }
 }
+
+/* ---------- cash: notes, not coins. Only on boards that count money (html.sk-cash); points boards like Safety never get it ---------- */
+:root { --note-a: #5DBB8A; --note-b: #2C7A55; --note-edge: #1B4E36; --note-ink: #F2FFF6; --note-red-a: #E06A5F; --note-red-b: #9C2F28; }
+html.sk-cash .team:not(.aud) .t-cash {
+  display: inline-flex; align-items: center; gap: .28em; width: max-content; max-width: 100%; box-sizing: border-box;
+  padding: .14em .42em .14em .3em; border-radius: .2em; color: var(--note-ink); text-shadow: 0 1px 0 rgba(0,0,0,.35);
+  background:
+    radial-gradient(circle at 88% 50%, rgba(255,255,255,.28) 0 .32em, transparent .34em),
+    repeating-linear-gradient(115deg, rgba(255,255,255,.07) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, var(--note-a), var(--note-b));
+  box-shadow: inset 0 0 0 .07em rgba(255,255,255,.45), inset 0 0 0 .14em var(--note-b), 0 .1em 0 var(--note-edge), 0 .16em .3em rgba(0,0,0,.3);
+}
+html.sk-cash .team:not(.aud) .t-cash::before {  /* a little wad of notes */
+  content: ""; flex: none; width: .95em; height: .7em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 28'%3E%3Cg stroke='%23141B3A' stroke-width='2.2' stroke-linejoin='round'%3E%3Crect x='6' y='2' width='30' height='17' rx='2' fill='%23A8E6C3'/%3E%3Crect x='2' y='9' width='30' height='17' rx='2' fill='%23F2FFF6'/%3E%3Ccircle cx='17' cy='17.5' r='4.2' fill='%235DBB8A'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+html.sk-cash .team:not(.aud) .t-cash.neg { color: #FFF4F2; background: repeating-linear-gradient(115deg, rgba(255,255,255,.07) 0 1px, transparent 1px 4px), linear-gradient(180deg, var(--note-red-a), var(--note-red-b)); box-shadow: inset 0 0 0 .07em rgba(255,255,255,.4), inset 0 0 0 .14em var(--note-red-b), 0 .1em 0 #5E1A16, 0 .16em .3em rgba(0,0,0,.3); }
+
+/* notes fly between the teams, the pot and the bank instead of coins */
+html.sk-cash .coin-fly {
+  width: 36px; height: 19px; margin: -10px 0 0 -18px; border-radius: 3px; border: 2px solid #141B3A; color: var(--note-ink);
+  font: 800 12px/15px var(--display); text-shadow: 0 1px 0 rgba(0,0,0,.4);
+  background: radial-gradient(circle at 24% 50%, rgba(255,255,255,.35) 0 4px, transparent 4.5px), repeating-linear-gradient(90deg, rgba(255,255,255,.1) 0 1px, transparent 1px 4px), linear-gradient(180deg, var(--note-a), var(--note-b));
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.35);
+}
+html.sk-cash .coin-fly:nth-child(3n) { background: radial-gradient(circle at 24% 50%, rgba(255,255,255,.35) 0 4px, transparent 4.5px), repeating-linear-gradient(90deg, rgba(255,255,255,.1) 0 1px, transparent 1px 4px), linear-gradient(180deg, #A07BE0, #6440A8); }
+html.sk-cash .coin-fly:nth-child(4n) { background: radial-gradient(circle at 24% 50%, rgba(255,255,255,.35) 0 4px, transparent 4.5px), repeating-linear-gradient(90deg, rgba(255,255,255,.1) 0 1px, transparent 1px 4px), linear-gradient(180deg, #F0A45C, #B4621F); }
+
+/* the pot is a bundle of notes */
+html.sk-cash .pot .amt { display: inline-flex; align-items: center; justify-content: center; gap: .2em; }
+html.sk-cash .pot .amt::before {
+  content: ""; flex: none; width: 1.15em; height: .8em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 32'%3E%3Cg stroke='%23141B3A' stroke-width='2.2' stroke-linejoin='round'%3E%3Crect x='3' y='18' width='40' height='11' rx='2' fill='%232C7A55'/%3E%3Crect x='3' y='11' width='40' height='11' rx='2' fill='%235DBB8A'/%3E%3Crect x='3' y='4' width='40' height='11' rx='2' fill='%23A8E6C3'/%3E%3Crect x='18' y='2' width='10' height='29' rx='1.5' fill='%23FFD23F'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* money on a card result is a banknote, not a pill */
+html.sk-cash .fx-amt { border-radius: .16em; border: .06em solid #141B3A; padding: .14em .95em .18em .55em; color: var(--note-ink) !important; text-shadow: 0 .04em 0 rgba(0,0,0,.4);
+  background: radial-gradient(circle at 90% 50%, rgba(255,255,255,.22) 0 .28em, transparent .3em), repeating-linear-gradient(115deg, rgba(255,255,255,.07) 0 1px, transparent 1px 5px), linear-gradient(180deg, var(--note-a), var(--note-b));
+  box-shadow: inset 0 0 0 .05em rgba(255,255,255,.45), inset 0 0 0 .1em var(--note-b), 0 .1em 0 var(--note-edge), 0 .2em .5em rgba(0,0,0,.4); }
+html.sk-cash .fx-amt.down { background: radial-gradient(circle at 90% 50%, rgba(255,255,255,.22) 0 .28em, transparent .3em), repeating-linear-gradient(115deg, rgba(255,255,255,.07) 0 1px, transparent 1px 5px), linear-gradient(180deg, var(--note-red-a), var(--note-red-b));
+  box-shadow: inset 0 0 0 .05em rgba(255,255,255,.4), inset 0 0 0 .1em var(--note-red-b), 0 .1em 0 #5E1A16, 0 .2em .5em rgba(0,0,0,.4); }
+
+/* + and − pops over a team's money when it changes */
+.sk-pop { position: fixed; left: 0; top: 0; z-index: 62; pointer-events: none; white-space: nowrap; transform: translate(-50%, -100%);
+  font: 800 clamp(15px, 2.4vmin, 22px)/1 var(--display); color: var(--gain, #7CE38B); text-shadow: 0 2px 0 #141B3A, 0 0 6px rgba(0,0,0,.5);
+  animation: skCashPop 1.5s cubic-bezier(.2,.9,.3,1) forwards; }
+.sk-pop.down { color: var(--loss, #FF6B6B); }
+html.sk-cash .sk-pop { padding: .16em .45em .2em; border-radius: .2em; border: 2px solid #141B3A; color: var(--note-ink); text-shadow: 0 1px 0 rgba(0,0,0,.4);
+  background: repeating-linear-gradient(115deg, rgba(255,255,255,.08) 0 1px, transparent 1px 4px), linear-gradient(180deg, var(--note-a), var(--note-b)); box-shadow: inset 0 0 0 2px rgba(255,255,255,.3), 0 4px 10px rgba(0,0,0,.4); }
+html.sk-cash .sk-pop.down { background: repeating-linear-gradient(115deg, rgba(255,255,255,.08) 0 1px, transparent 1px 4px), linear-gradient(180deg, var(--note-red-a), var(--note-red-b)); }
+@keyframes skCashPop { 0% { opacity: 0; transform: translate(-50%, -60%) scale(.6); } 14% { opacity: 1; transform: translate(-50%, -110%) scale(1.12); } 26% { transform: translate(-50%, -110%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -230%) scale(.95); } }
+.sk-pop.below { transform: translate(-50%, 0); animation-name: skCashDrop; }
+@keyframes skCashDrop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); } 14% { opacity: 1; transform: translate(-50%, 15%) scale(1.12); } 26% { transform: translate(-50%, 15%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 120%) scale(.95); } }
+@media (prefers-reduced-motion: reduce) { .sk-pop { display: none; } }
+/* the phone strip of teams is tight: a slimmer note, no wad icon */
+html.cmp.sk-cash .team:not(.aud) .t-cash { font-size: 1.08em; padding: .12em .34em; gap: .2em; }
+@media (max-width: 600px) { html.cmp.sk-cash .team:not(.aud) .t-cash::before { display: none; } html.cmp.sk-cash .team:not(.aud) .t-cash { font-size: 1em; padding: .12em .28em; } }
+
+/* short screens (a phone on its side): the big roll sits tray-left, total-right; the banner and cast shrink to fit */
+@media (max-height: 520px) and (orientation: landscape) {
+  .br { --s: min(19vw, 92px, 22vh); }
+  .br .die { --s: min(19vw, 92px, 22vh); }
+  .br-stage { width: auto; grid-auto-flow: column; align-items: center; gap: 4vw; transform: translate(6vw, -2vh); }
+  .br-tray { width: min(56vw, 96vh); }
+  .br-total { min-width: 22vh; }
+  .br-total b { font-size: clamp(56px, 22vh, 110px); }
+  .br-total span { font-size: 1rem; }
+  .br-who { width: min(30vw, 42vh); }
+  .br-say { font-size: .9rem; max-width: 34vw; }
+  .yt { top: 26%; padding: 34px 0 12px; }
+  .yt-char { width: clamp(56px, 20vh, 96px); margin: -36px 0 -10px; }
+  .yt-txt b { font-size: clamp(26px, 11vh, 48px); white-space: nowrap; }
+  .yt-txt span { font-size: .9rem; }
+  .cast-say { font-size: .86rem; max-width: min(46vw, 250px); }
+}
+/* four cards across (or three and the Auditor): a slimmer note so the money never spills out of its card */
+html.sk-cash:not(.cmp) .teams:has(> .team:nth-child(4)) .team:not(.aud) .t-cash { font-size: 1.32em; padding: .12em .32em; gap: .18em; }
+html.sk-cash:not(.cmp) .teams:has(> .team:nth-child(4)) .team:not(.aud) .t-cash::before { width: .8em; }
+@media (max-width: 1100px) { html.sk-cash:not(.cmp) .teams:has(> .team:nth-child(4)) .team:not(.aud) .t-cash::before { display: none; } }

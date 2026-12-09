@@ -27,6 +27,8 @@
   const humans = () => G.cfg ? Array.from({ length: G.cfg.teams }, (_, i) => i + 1).filter(t => !isBot(t)) : [];
   function lookFor(t) {
     const name = teamName(t) || "Team " + t, me = typeof appMe === "function" && appMe();
+    const own = G.cfg && G.cfg.chars && G.cfg.looks && G.cfg.looks[name];  // Characters on: the one this team made for this game
+    if (own) return own;
     const mine = me && me.look && !isBot(t) && (name === me.name || humans().length === 1 || humans()[0] === t && !humans().some(h => teamName(h) === me.name));
     if (mine) return Object.assign({}, me.look, { belt: typeof appBelt === "function" ? appBelt() : null });
     if (!looks[name]) {  // the same made-up character for the same team name, every game
@@ -156,9 +158,11 @@
     el.innerHTML = `<div class="yt-band"><div class="yt-char">${face(t, "happy", "bust")}</div><div class="yt-txt"><b>${many ? e$(teamName(t)) + "'s turn" : "Your turn"}</b><span>${G.S.bonusPrev ? "Bonus roll for doubles!" : "Roll when you're ready"}</span></div></div>`;
     document.body.appendChild(el);
     snd("whoosh"); buzz(12);
-    el.addEventListener("pointerdown", () => el.remove());
+    // any tap clears it, and still reaches the game (so a quick tap on Roll isn't swallowed by the banner)
+    const gone = () => { el.remove(); document.removeEventListener("pointerdown", gone, true); };
+    document.addEventListener("pointerdown", gone, { capture: true, passive: true });
     setTimeout(() => el.classList.add("out"), 1500);
-    setTimeout(() => el.remove(), 1900);
+    setTimeout(gone, 1900);
     if (Math.random() < .12) setTimeout(() => ceoWalk(), 2600);
   }
 
@@ -221,20 +225,30 @@
     const from = guard ? W + 20 : -w - 20, to = guard ? -w - 20 : W + 20, mid = guard ? W * .7 - w / 2 : Math.max(8, W * .14 - w / 4);
     fig.classList.add("walking");
     el.style.transform = `translateX(${from}px)`;
-    const step = (a, b, ms) => el.animate([{ transform: `translateX(${a}px)` }, { transform: `translateX(${b}px)` }], { duration: ms, easing: "linear", fill: "forwards" }).finished;
+    // if a card, a choice or a sheet comes up while he's out, he slips away rather than stand in front of it
+    let bail = false, kick;
+    const bailed = new Promise(r => kick = r);
+    const watch = setInterval(() => { if (!bail && (quiet() || !inGame())) { bail = true; kick(); } }, 150);
+    const step = (a, b, ms) => Promise.race([el.animate([{ transform: `translateX(${a}px)` }, { transform: `translateX(${b}px)` }], { duration: ms, easing: "linear", fill: "forwards" }).finished, bailed]);
+    const pause = ms => Promise.race([wait(ms), bailed]);
     const say = el.querySelector(".cast-say");
-    el.addEventListener("pointerdown", () => { say.hidden = false; say.textContent = pick(guard ? GUARD_LINES : CEO_LINES.random); buzz(10); snd("tick"); });
+    // tap him for another line. The tap still goes through to whatever's underneath (the Roll button, say), so he never blocks the game
+    const hear = ev => { const r = fig.getBoundingClientRect(); if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) { say.hidden = false; say.textContent = pick(guard ? GUARD_LINES : CEO_LINES.random); buzz(10); snd("tick"); } };
+    document.addEventListener("pointerdown", hear, { capture: true, passive: true });
     try {
-      await step(from, mid, Math.abs(mid - from) / W * 2600);
+      await step(from, mid, Math.abs(mid - from) / W * 2600); if (bail) throw 0;
       fig.classList.remove("walking"); fig.classList.add("wave");
       say.hidden = false; snd(guard ? "tick" : "pass");
-      await wait(2300);
+      await pause(2300); if (bail) throw 0;
       say.hidden = true; fig.classList.remove("wave"); fig.classList.add("walking");
       await step(mid, to, Math.abs(to - mid) / W * 2600);
     } catch (e) {}
+    clearInterval(watch);
+    document.removeEventListener("pointerdown", hear, { capture: true });
+    if (bail) { el.style.transition = "opacity .2s"; el.style.opacity = "0"; await wait(220); }
     el.remove(); castBusy = false;
     CEO.walks++;
-    if (!guard && Math.random() < .25) setTimeout(() => { if (!quiet()) ceoWalk(null, true); }, 1800);
+    if (!guard && !bail && Math.random() < .25) setTimeout(() => { if (!quiet()) ceoWalk(null, true); }, 1800);
   }
 
   const origMoment = window.moment;
@@ -306,6 +320,88 @@
     setTimeout(off, 1500);
   })();
 
+  /* ---------- cash: notes, not coins ----------
+     Only when the board counts money (pounds, dollars, euros). Points (the Safety board's default) and stars stay as they are. */
+  const isCash = () => { try { return !story() && ["gbp", "usd", "eur"].includes(curKey()); } catch (e) { return false; } };
+  const cashMark = () => document.documentElement.classList.toggle("sk-cash", isCash());
+  const origAll = window.renderAll;
+  if (typeof origAll === "function") window.renderAll = function () { try { cashMark(); } catch (e) {} return origAll.apply(this, arguments); };
+  cashMark();
+
+  function pop(el, d, delay) {  // "+£200" rises off a team's money (or the pot) and fades
+    if (still || !el || !d) return;
+    setTimeout(() => {
+      const r = el.getBoundingClientRect(); if (!r.width) return;
+      const p = document.createElement("div");
+      p.className = "sk-pop " + (d > 0 ? "up" : "down");
+      p.textContent = signed(d);
+      const below = r.top < 150;  // the phone's team strip sits at the top: drop down over the board instead of up into the header
+      if (below) p.classList.add("below");
+      p.style.left = Math.max(40, Math.min(innerWidth - 40, r.left + r.width / 2)) + "px";
+      p.style.top = (below ? r.bottom + 4 : Math.max(30, r.top)) + "px";
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 1600);
+    }, delay);
+  }
+  const origMoves = window.moneyMoves;
+  if (typeof origMoves === "function") window.moneyMoves = function (c0, p0, c1, p1, e) {
+    const r = origMoves.apply(this, arguments);
+    try {
+      if (G.cfg && !story()) {
+        const order = Array.from({ length: G.cfg.teams }, (_, i) => i + 1).sort((a, b) => (b === (e && e.team)) - (a === (e && e.team)));
+        let k = 0;
+        order.forEach(t => { const d = (c1[t] || 0) - (c0[t] || 0); if (d) pop(document.querySelector(`.team[data-team="${t}"] .t-cash`), d, 150 + 160 * k++); });
+        if (p1 !== p0) pop(document.getElementById("pot"), p1 - p0, 150 + 160 * k);
+        if (isCash() && order.some(t => (c1[t] || 0) !== (c0[t] || 0))) buzz([8, 30, 8]);
+      }
+    } catch (err) {}
+    return r;
+  };
+
+  // the big money moments: a shower of notes (and a few coins) instead of just coins
+  const origBurst = window.coinBurst;
+  const NOTE = [["#5DBB8A", "#2C7A55"], ["#5DBB8A", "#2C7A55"], ["#A07BE0", "#6440A8"], ["#F0A45C", "#B4621F"]];
+  function noteBurst(from, n) {
+    const r0 = from.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height * .45;
+    const cv = document.createElement("canvas"); cv.className = "confetti"; document.body.appendChild(cv);
+    const dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
+    const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+    const u = Math.max(11, Math.min(22, W / 55)), sym = (CURS[curKey()] || {}).coin || "£", ink = typeof INK !== "undefined" ? INK : "#141B3A";
+    const ps = Array.from({ length: n }, (_, i) => ({ note: i % 4 !== 3, x: cx + (Math.random() - .5) * 40, y: cy, vx: (Math.random() - .5) * 15, vy: -Math.random() * 13 - 7,
+      a: (Math.random() - .5) * 1.2, va: (Math.random() - .5) * .12, sp: Math.random() * 6, vs: .06 + Math.random() * .12, c: NOTE[i % NOTE.length], sw: Math.random() * 6 }));
+    const t0 = performance.now(), D = 2600;
+    const rr = (x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
+    (function frame(now) {
+      const k = (now - t0) / D; ctx.clearRect(0, 0, W, H);
+      ps.forEach(p => {
+        p.sp += p.vs; p.sw += .07;
+        if (p.note) { p.vy = Math.min(p.vy + .38, 2.6 + Math.sin(p.sw) * .8); p.vx *= .96; p.x += p.vx + Math.sin(p.sw) * 1.1; p.a += p.va + Math.sin(p.sw) * .01; }
+        else { p.vy += .5; p.vx *= .99; p.x += p.vx; }
+        p.y += p.vy;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - .65) / .35);
+        if (p.note) {
+          const w = u * 2.3, h = u * 1.15; ctx.rotate(p.a); ctx.scale(1, Math.max(.18, Math.abs(Math.cos(p.sp))));
+          const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, p.c[0]); g.addColorStop(1, p.c[1]);
+          rr(-w / 2, -h / 2, w, h, 2.5); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = ink; ctx.stroke();
+          rr(-w / 2 + 3.5, -h / 2 + 3.5, w - 7, h - 7, 1.5); ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.stroke();
+          ctx.beginPath(); ctx.arc(-w * .24, 0, h * .26, 0, 6.283); ctx.fillStyle = "rgba(255,255,255,.4)"; ctx.fill();
+          ctx.fillStyle = "#F2FFF6"; ctx.font = `800 ${Math.round(h * .55)}px "Bricolage Grotesque", system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(sym, w * .22, 1);
+        } else {
+          const r = u * .55; ctx.scale(Math.max(.15, Math.abs(Math.cos(p.sp))), 1);
+          ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.fillStyle = "#FFD23F"; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = ink; ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 0, r * .66, 0, 6.283); ctx.strokeStyle = "#D99A0B"; ctx.lineWidth = 2; ctx.stroke();
+        }
+        ctx.restore();
+      });
+      if (k < 1) requestAnimationFrame(frame); else cv.remove();
+    })(t0);
+  }
+  if (typeof origBurst === "function") window.coinBurst = function (from, n) {
+    if (from && isCash() && !still) { try { buzz([10, 40, 10, 40, 10]); return noteBurst(from, n || 40); } catch (e) {} }
+    return origBurst.apply(this, arguments);
+  };
+
   /* ---------- settings: haptics on or off ---------- */
   const origSettings = window.showSettings;
   if (typeof origSettings === "function") {
@@ -331,5 +427,5 @@
   }
 
   // a test hook for the automated checks
-  window.__skin = { bigRoll, ceoWalk, auditorPop, face, lookFor, banner: () => { TURN.last = ""; maybeBanner(); } };
+  window.__skin = { bigRoll, ceoWalk, auditorPop, face, lookFor, isCash, noteBurst, pop, banner: () => { TURN.last = ""; maybeBanner(); } };
 })();
