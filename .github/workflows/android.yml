@@ -1,12 +1,14 @@
 name: Build the CI Game Android app
 
-# Every change to the game (or the app) builds a new APK and publishes it as a GitHub release.
+# Every change to the game (or the app) builds a new APK, plus the same game as one HTML file, and publishes both
+# as a GitHub release.
 # The app checks the latest release when it opens and offers the update.
 on:
   push:
     branches: [main]
     paths:
       - index.html
+      - "skin/**"
       - "android/**"
       - "!android/app/src/chess/**"
       - .github/workflows/android.yml
@@ -38,6 +40,9 @@ jobs:
         id: web
         run: python3 android/bundle_web.py --app ci --run "${{ github.run_number }}"
 
+      - name: Make the single HTML file (the same game, for opening from disk)
+        run: python3 android/single_html.py android/app/src/ci/assets/www CI-Game.html
+
       - name: Build the APK
         working-directory: android
         run: gradle assembleCiDebug --no-daemon --stacktrace -PappVersion="${{ steps.web.outputs.version }}" -PappCode="${{ steps.web.outputs.code }}"
@@ -48,7 +53,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: CI-Game-v${{ steps.web.outputs.version }}
-          path: CI-Game.apk
+          path: |
+            CI-Game.apk
+            CI-Game.html
 
       - name: Publish the release
         env:
@@ -56,4 +63,4 @@ jobs:
           VER: ${{ steps.web.outputs.version }}
         run: |
           gh release delete "v$VER" --cleanup-tag -y || true
-          gh release create "v$VER" CI-Game.apk --title "CI Game v$VER" --notes-file android/notes.md --target "${{ github.sha }}" --latest
+          gh release create "v$VER" CI-Game.apk CI-Game.html --title "CI Game v$VER" --notes-file android/notes.md --target "${{ github.sha }}" --latest
