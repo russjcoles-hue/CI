@@ -12,6 +12,8 @@ import android.os.Bundle
 import android.print.PrintManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -25,6 +27,9 @@ import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.concurrent.thread
 
 /** A web game in a WebView (the CI Game or Chess Coach, depending on the build). The game ships inside the app, so it
@@ -40,6 +45,8 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var filePick: ValueCallback<Array<Uri>>? = null
     private var pendingUpdate: Updater.Release? = null
+    private var tts: TextToSpeech? = null
+    @Volatile private var ttsReady = false
     private val appName: String by lazy { getString(R.string.app_name) }
     private val appVersion: String by lazy {
         try {
@@ -73,6 +80,7 @@ class MainActivity : Activity() {
         s.allowFileAccess = false
         s.allowContentAccess = false
         s.textZoom = 100
+        startSpeech()
         web.addJavascriptInterface(Bridge(), "AndroidApp")
 
         web.webViewClient = object : WebViewClient() {
@@ -149,6 +157,42 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onDestroy() {
+        try { tts?.stop(); tts?.shutdown() } catch (e: Exception) {}
+        tts = null
+        super.onDestroy()
+    }
+
+    // ---------- The narrator: the WebView can't speak, so the game uses the phone's own text-to-speech ----------
+
+    private fun startSpeech() {
+        try {
+            tts = TextToSpeech(this) { status ->
+                if (status != TextToSpeech.SUCCESS) return@TextToSpeech
+                val t = tts ?: return@TextToSpeech
+                t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String) = speechEvent("start", id)
+                    override fun onDone(id: String) = speechEvent("end", id)
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(id: String) = speechEvent("error", id)
+                    override fun onError(id: String, errorCode: Int) = speechEvent("error", id)
+                    override fun onStop(id: String, interrupted: Boolean) = speechEvent("end", id)
+                })
+                try { t.setLanguage(Locale.UK) } catch (e: Exception) {}
+                ttsReady = true
+                speechEvent("ready", "")
+            }
+        } catch (e: Exception) {
+            tts = null
+        }
+    }
+
+    private fun speechEvent(kind: String, id: String) {
+        runOnUiThread {
+            try { web.evaluateJavascript("window.__appTTS && window.__appTTS(${JSONObject.quote(kind)}, ${JSONObject.quote(id)})", null) } catch (e: Exception) {}
+        }
+    }
+
     @Deprecated("Still the simplest way to catch Back in a plain Activity")
     override fun onBackPressed() {
         // The game closes whatever's open first; only leave the app when there's nothing left to close.
@@ -193,6 +237,46 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun checkUpdates() {
             runOnUiThread { checkForUpdate(true) }
+        }
+
+        /** The phone's English voices, as JSON: name, lang, quality (100 to 500), whether it needs the internet, whether it's downloaded. */
+        @JavascriptInterface
+        fun ttsVoices(): String {
+            val t = tts ?: return "[]"
+            if (!ttsReady) return "[]"
+            val out = JSONArray()
+            try {
+                for (v in t.voices ?: emptySet()) {
+                    if (v.locale.language != "en") continue
+                    val missing = v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true
+                    out.put(JSONObject().put("name", v.name).put("lang", v.locale.toLanguageTag()).put("quality", v.quality)
+                        .put("network", v.isNetworkConnectionRequired).put("installed", !missing))
+                }
+            } catch (e: Exception) {}
+            return out.toString()
+        }
+
+        @JavascriptInterface
+        fun ttsReady(): Boolean = ttsReady
+
+        @JavascriptInterface
+        fun ttsSpeak(id: String, text: String, voice: String, rate: Float, pitch: Float, flush: Boolean): Boolean {
+            val t = tts ?: return false
+            if (!ttsReady) return false
+            return try {
+                val v = if (voice.isNotEmpty()) t.voices?.firstOrNull { it.name == voice } else null
+                if (v != null) { if (t.voice?.name != v.name) t.setVoice(v) } else t.setLanguage(Locale.UK)
+                t.setSpeechRate(rate.coerceIn(0.5f, 2f))
+                t.setPitch(pitch.coerceIn(0.5f, 2f))
+                t.speak(text, if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, id) == TextToSpeech.SUCCESS
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun ttsStop() {
+            try { tts?.stop() } catch (e: Exception) {}
         }
     }
 

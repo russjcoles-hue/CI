@@ -4110,9 +4110,13 @@ const VOX = { on: true, voice: null, unlocked: false, log: [], claude: null, blo
 try { VOX.on = localStorage.getItem(KEY + "-voice") !== "off"; VOX.cvoice = localStorage.getItem(KEY + "-cvoice") || "buttery"; } catch (e) {}
 const CVOICES = [["buttery", "Buttery"], ["airy", "Airy"], ["glassy", "Glassy"], ["rounded", "Rounded"]];
 const hasTTS = typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance !== "undefined";
-function voiceScore(v) {  // prefer the natural-sounding voices browsers ship: Edge "Natural", Chrome "Google", Apple "Enhanced"
+// the voices nobody wants reading out a training game: Apple's novelty voices, children's voices
+const SILLY_VOICES = /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|junior|organ|superstar|trinoids|whisper|wobble|zarvox|fred|ralph|kathy|princess|grandma|grandpa|rocko|shelley|sandy|reed|eddy|flo|maisie|ana)\b/;
+function voiceScore(v) {  // prefer the natural-sounding voices: Edge "Natural", Apple "Enhanced/Premium", Google's, and on the Android app the phone's best
   const n = (v.name || "").toLowerCase(), l = (v.lang || "").toLowerCase().replace("_", "-");
   let s = l.startsWith("en-gb") ? 40 : (l.startsWith("en") ? 20 : -999);
+  if (SILLY_VOICES.test(n)) s -= 500;
+  if (typeof v.quality === "number") s += Math.max(0, v.quality - 300) / 5 + (v.localService ? 25 : 0);  // the app: the phone's own voice quality, and ones that work with no signal
   if (/natural|neural/.test(n)) s += 50;
   if (/enhanced|premium|siri/.test(n)) s += 30;
   if (/google/.test(n)) s += 25;
@@ -4120,9 +4124,24 @@ function voiceScore(v) {  // prefer the natural-sounding voices browsers ship: E
   if (/compact|espeak|hazel|george|susan|zira|david|mark/.test(n) && !/natural|online/.test(n)) s -= 20;
   return s;
 }
-function pickVoice() {
-  try { const vs = (speechSynthesis.getVoices() || []).filter(v => voiceScore(v) > 0).sort((a, b) => voiceScore(b) - voiceScore(a)); VOX.voice = vs[0] || null; } catch (e) {}
+function voiceList() { try { return (speechSynthesis.getVoices() || []).filter(v => voiceScore(v) > 0).sort((a, b) => voiceScore(b) - voiceScore(a)); } catch (e) { return []; } }
+function pickVoice() {  // the one you picked in Settings, if this device still has it; otherwise the best one
+  const vs = voiceList(); let want = ""; try { want = localStorage.getItem(KEY + "-dvoice") || ""; } catch (e) {}
+  VOX.voice = (want && vs.find(v => v.name === want)) || vs[0] || null;
 }
+const VRATES = { slow: .9, normal: 1, quick: 1.12 };
+function vRate() { try { const r = localStorage.getItem(KEY + "-vrate"); return VRATES[r] ? r : "normal"; } catch (e) { return "normal"; } }
+// a friendly name for a voice: "Sonia (Natural)" rather than "Microsoft Sonia Online (Natural) - English (United Kingdom)"; the phone's Google voices are numbered
+function voiceLabel(v, list) {
+  const n = v.name || "";
+  if (/^[a-z]{2,3}-[a-z]{2,3}-x-|-language$/i.test(n)) {
+    const lg = (v.lang || "").toLowerCase(), region = lg.includes("gb") ? "British" : lg.includes("au") ? "Australian" : lg.includes("ie") ? "Irish" : lg.includes("in") ? "Indian" : lg.includes("us") ? "American" : "English";
+    const same = list.filter(x => (x.lang || "").toLowerCase() === lg), k = same.indexOf(v) + 1;
+    return `${region} ${k}${v.network ? " (online)" : ""}`;
+  }
+  return n.replace(/^(Microsoft|Google|Apple)\s+/i, "").replace(/\s*[-–]\s*English.*$/i, "").replace(/\s+Online\b/i, "").replace(/\s*\((English|United Kingdom|UK|en-GB)[^)]*\)/gi, "").trim() || n;
+}
+function voiceSample() { say(["Right then. Kaizen Crew, you're up. Fifteen hundred pounds in the bank. Roll when you're ready."], { fresh: true }); }
 if (hasTTS) { pickVoice(); try { speechSynthesis.addEventListener("voiceschanged", pickVoice); } catch (e) {} }
 const plain = t => String(t).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "").replace(/−£/g, "minus £").replace(/\s+/g, " ").trim();
 function setSpeaking(on) { VOX.speaking = on; const b = $("#b-hush"); if (b) b.hidden = !on; }
@@ -4132,7 +4151,7 @@ function deviceSay(text, fresh) {
     if (fresh) speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     if (VOX.voice) { u.voice = VOX.voice; u.lang = VOX.voice.lang; } else u.lang = "en-GB";
-    u.rate = 1; u.pitch = 1;
+    u.rate = VRATES[vRate()]; u.pitch = 1;
     u.onstart = () => setSpeaking(true); u.onend = u.onerror = () => setSpeaking(speechSynthesis.speaking);
     speechSynthesis.speak(u);
   } catch (e) {}
@@ -8909,9 +8928,13 @@ function closeOv() { $("#ov").hidden = true; $("#ov").innerHTML = ""; HS.open = 
 const sheetHead = (eyebrow, title, close = true) => `<div class="sheet-head"><div><div class="eyebrow">${eyebrow}</div><h2>${title}</h2></div>${close ? '<button class="btn x" data-act="close">Close <kbd>Esc</kbd></button>' : ""}</div>`;
 function narrHtml() {
   if (!hasTTS && !VOX.claude) return "";
-  return `<div class="field"><span class="lab">Narrator voice</span>${VOX.claude
-    ? `<div class="voices">${CVOICES.map(([k, l]) => `<button class="chip ${VOX.cvoice === k && VOX.on ? "on" : ""}" data-act="cvoice" data-v="${k}">${l}</button>`).join("")}</div><div class="note">Tap a voice to hear it. It reads every card out, with reactions.</div>`
-    : `<div class="note">${VOX.blocked ? "Reading aloud is turned off for this page in its Permissions menu." : (STANDALONE ? "It uses this computer's own voice. Microsoft Edge has the most natural ones (its Natural voices need the internet)." : "This screen uses your device's own voice. The natural Claude voices work in Chrome or Edge on a computer.")}</div>`}</div>`;
+  if (VOX.claude) return `<div class="field"><span class="lab">Narrator voice</span><div class="voices">${CVOICES.map(([k, l]) => `<button class="chip ${VOX.cvoice === k && VOX.on ? "on" : ""}" data-act="cvoice" data-v="${k}">${l}</button>`).join("")}</div><div class="note">Tap a voice to hear it. It reads every card out, with reactions.</div></div>`;
+  if (VOX.blocked) return `<div class="field"><div class="note">Reading aloud is turned off for this page in its Permissions menu.</div></div>`;
+  const all = voiceList(), gb = all.filter(v => /^en[-_]gb/i.test(v.lang || "")), list = (gb.length >= 3 ? gb : all).slice(0, 8), cur = VOX.voice && VOX.voice.name;
+  const app = window.appVoiceKind === "phone";
+  return `<div class="field"><span class="lab">Narrator voice</span>${list.length ? `<div class="voices">${list.map(v => `<button class="chip ${v.name === cur ? "on" : ""}" data-act="dvoice" data-v="${esc(v.name)}">${esc(voiceLabel(v, all))}</button>`).join("")}</div>` : `<div class="note">${app ? "Your phone's voices are still loading. Close Settings and open it again in a moment." : "This device has no English voices."}</div>`}
+    <div class="note">Tap a voice to hear it. ${app ? "These are your phone's own voices. For more, or better ones, add them in your phone's Settings › Text-to-speech (Google's voices are free)." : (STANDALONE ? "These are this computer's voices. Microsoft Edge has the most natural ones (its Natural voices need the internet)." : "These are this device's voices.")}</div></div>
+    <div class="field"><span class="lab">How fast it reads</span><div class="seg">${[["slow", "Slower"], ["normal", "Normal"], ["quick", "Quicker"]].map(([k, l]) => `<button data-act="vrate" data-v="${k}" class="${vRate() === k ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
 }
 function showMenu() {
   const b = (v, label, dis) => `<button class="btn" data-act="menu" data-v="${v}" ${dis ? "disabled" : ""}>${label}</button>`;
@@ -9563,6 +9586,8 @@ document.addEventListener("click", e => {
   else if (a === "buy") setDec("buy", +v); else if (a === "audit") setDec("audit", +v); else if (a === "spot") setDec("spot", +v); else if (a === "wfix") setDec("wfix", +v); else if (a === "imp") setDec("imp", +v);
   else if (a === "spotpick") pickSpot(+v);
   else if (a === "cvoice") { setClaudeVoice(v); showSettings(); }
+  else if (a === "dvoice") { try { localStorage.setItem(KEY + "-dvoice", v); } catch (e) {} if (!VOX.on) { VOX.on = true; try { localStorage.setItem(KEY + "-voice", "on"); } catch (e) {} renderHeader(); } pickVoice(); voiceSample(); showSettings(); }
+  else if (a === "vrate") { try { localStorage.setItem(KEY + "-vrate", v); } catch (e) {} if (VOX.on) voiceSample(); showSettings(); }
   else if (a === "export") showExport();
   else if (a === "save-file") saveFile();
   else if (a === "copy-csv") copyCsv();
@@ -10195,6 +10220,15 @@ const CH = (() => {
 
   /* ---------- patch notes: what changed in each update, biggest first ---------- */
   const PATCH = [
+    { v: "0.8", date: "9 December 2026", title: "New sounds and a proper narrator voice",
+      sum: "Every sound in the game has been remade. They're built from recordings of real instruments (marimba, brass, glockenspiel, timpani) and properly modelled dice, coins, cards and till, with a bit of room sound, instead of computer beeps. The narrator now works in the Android app using your phone's own voices, and you can pick the voice and how fast it reads.",
+      major: ["New: all 39 sounds remade, so they're not tinny any more. The fanfares and stings are real brass and percussion, the good and bad news are marimba and vibraphone, and the dice, coins, cards, till, stamp and footsteps are modelled properly. They're all balanced to the same loudness and tuned so a phone speaker can actually play them.",
+        "New: the narrator speaks in the Android app. It uses your phone's own text-to-speech (Google's voices on most phones), and prefers voices that work with no signal.",
+        "New: pick the narrator's voice in Settings › Sound. Tap one to hear it. On a computer it lists that computer's voices (Edge's Natural ones are the best); on the app, your phone's."],
+      minor: ["New: How fast it reads: Slower, Normal or Quicker.", "Fix: the narrator no longer picks a children's or novelty voice (Maisie, Grandpa, Bubbles and friends) when it chooses one for you.",
+        "Fix: the character maker's clicks and the Career quiz's right and wrong answers had no sound. They do now.", "Change: repeated sounds (steps, dice, coins, cards) vary their pitch slightly, so they don't sound copied and pasted."],
+      small: ["Credit: instrument recordings from the Fluid R3 GM soundfont by Frank Wen (CC BY 3.0), via the MIDI.js soundfonts. It's in Settings › Sound too.", "Change: the old computer sounds stay as a backup, for the first second after the app opens and on anything that can't play the new ones.",
+        "Note: if you've never heard the narrator in the app, it's on by default now. Turn it off in Settings › Sound; Stop voice cuts it off mid-sentence."] },
     { v: "0.7", date: "9 December 2026", title: "Polish: icons, podium, shop and colours",
       sum: "A big polish pass. Every square, label and button now uses one set of drawn icons instead of your phone's emoji. Games finish on a podium with awards, cards flip off the deck, Career has a shop for outfits, and you can change the board's colours in Settings.",
       major: ["New: one set of drawn icons, over 100 of them, for every square on every board and for the icons in labels, buttons and messages. They look the same on every phone and match the card pictures.",
@@ -10543,6 +10577,7 @@ const CH = (() => {
 </script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 <script src="skin/icons.js"></script>
+<script src="skin/sounds.js"></script>
 <script src="skin/art.js"></script>
 <script src="skin/skin.js"></script>
 </body>

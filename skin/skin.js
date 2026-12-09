@@ -687,6 +687,51 @@
   const applyTheme = id => { if (id === "navy") delete document.documentElement.dataset.skTheme; else document.documentElement.dataset.skTheme = id; };
   applyTheme(themeNow());
 
+  /* ---------- sound: recorded instruments and modelled sounds (skin/sounds.js) in place of the beeps ----------
+     Decoded once, after the first tap (browsers only allow sound from then). Until they're ready, or if a phone can't decode
+     them, the old synth plays instead. Same volume knob, same On/Off. */
+  const REC = window.SkinSounds || {}, BUFS = {};
+  const VARY = { step: .07, tick: .04, click: .05, deal: .08, card: .05, dice: .05, coins: .06, crack: .05, boots: .03 };  // a little pitch wobble so repeats don't sound copied
+  const LEVEL = { step: .8, click: .9 };
+  let recState = 0, recOut = null;
+  function recBus(c) {  // our own output: the volume knob, then a gentle safety limiter (the sounds are already balanced)
+    if (recOut && recOut.ctx === c) return recOut;
+    const g = c.createGain(), k = c.createDynamicsCompressor();
+    k.threshold.value = -4; k.knee.value = 6; k.ratio.value = 4; k.attack.value = .003; k.release.value = .15;
+    g.connect(k); k.connect(c.destination); recOut = { ctx: c, g }; return recOut;
+  }
+  function loadRec() {
+    if (recState || !Object.keys(REC).length || typeof ac !== "function") return;
+    const c = ac(); if (!c) return; recState = 1;
+    const names = Object.keys(REC);
+    const next = () => {  // one at a time, so the game never stutters while they decode
+      const k = names.shift(); if (!k) { recState = 2; return; }
+      try {
+        const bin = atob(REC[k]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        const done = b => { if (b) BUFS[k] = b; setTimeout(next, 0); };
+        const p = c.decodeAudioData(u.buffer, done, () => done(null)); if (p && p.catch) p.catch(() => {});
+      } catch (e) { setTimeout(next, 0); }
+    };
+    next();
+  }
+  document.addEventListener("pointerdown", () => setTimeout(loadRec, 50), { capture: true, passive: true });
+  document.addEventListener("keydown", () => setTimeout(loadRec, 50), { capture: true, passive: true });
+  function playRec(k) {
+    const b = BUFS[k]; if (!b || typeof ac !== "function") return false;
+    const c = ac(); if (!c) return false;
+    try {
+      const o = recBus(c), src = c.createBufferSource(), g = c.createGain();
+      o.g.gain.value = (typeof VOLS !== "undefined" && typeof SND !== "undefined" ? VOLS[SND.vol] : 1) * .95;
+      src.buffer = b; const w = VARY[k]; if (w) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * w;
+      g.gain.value = LEVEL[k] || 1; src.connect(g); g.connect(o.g); src.start();
+      return true;
+    } catch (e) { return false; }
+  }
+  if (typeof SFX !== "undefined") Object.keys(REC).forEach(k => {
+    const synth = SFX[k];
+    SFX[k] = function () { if (!playRec(k) && typeof synth === "function") synth.apply(this, arguments); };
+  });
+
   /* ---------- settings: haptics on or off ---------- */
   const origSettings = window.showSettings;
   if (typeof origSettings === "function") {
@@ -699,6 +744,8 @@
           row.className = "sk-set";
           row.innerHTML = `<button class="chip" data-sk-hap>${SK.haptics ? "📳 Vibration: on" : "📴 Vibration: off"}</button><span class="note">Little buzzes when you tap, roll and land.</span>`;
           body.insertBefore(row, body.firstChild);
+          const snd0 = [...body.querySelectorAll("section h3")].find(h => h.textContent.trim() === "Sound");
+          if (snd0 && !snd0.parentNode.querySelector(".sk-credit")) snd0.parentNode.insertAdjacentHTML("beforeend", `<div class="note sk-credit">Instrument recordings from the Fluid R3 GM soundfont by Frank Wen (CC BY 3.0), via the MIDI.js soundfonts.</div>`);
           const th = document.createElement("div");
           th.className = "sk-set sk-themes";
           th.innerHTML = `<span class="lab">Board colours</span><div class="sk-sw">${THEMES.map(([id, name, a, l]) => `<button class="sk-swb ${themeNow() === id ? "on" : ""}" data-sk-theme="${id}" style="--a:${a};--l:${l}" aria-pressed="${themeNow() === id}"><i></i>${e$(name)}</button>`).join("")}</div>`;
@@ -722,5 +769,5 @@
   }
 
   // a test hook for the automated checks
-  window.__skin = { bigRoll, ceoWalk, auditorPop, face, lookFor, isCash, noteBurst, pop, podium, awards, openShop, SHOP, banner: () => { TURN.last = ""; maybeBanner(); } };
+  window.__skin = { bigRoll, ceoWalk, auditorPop, face, lookFor, isCash, noteBurst, pop, podium, awards, openShop, SHOP, BUFS, playRec, loadRec, banner: () => { TURN.last = ""; maybeBanner(); } };
 })();
