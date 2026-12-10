@@ -7044,7 +7044,7 @@ function rollNext() {  // after everyone due has rolled: any teams still level r
   if (ROLL.pending.length) return; const ts = rollTeams();
   ROLL.pending = ts.filter(a => ts.some(b => b !== a && rcmp(a, b) === 0)); ROLL.tie = ROLL.pending.slice();
 }
-const rdie = v => `<div class="rdie">${[...Array(9).keys()].map(k => `<i class="${v && PIPS[v].includes(k) ? "on" : ""}"></i>`).join("")}</div>`;
+const rdie = v => `<div class="rdie" data-v="${v || 0}">${[...Array(9).keys()].map(k => `<i class="${v && PIPS[v].includes(k) ? "on" : ""}"></i>`).join("")}</div>`;
 const rcName = t => esc(ROLL.cfg.names[t - 1]), rcHex = t => C.colours[ROLL.cfg.colours[t - 1]].hex;
 const rcTok = t => `<span class="tok" style="--c:${rcHex(t)}">${pieceSvg((ROLL.cfg.pieces || [])[t - 1] != null ? ROLL.cfg.pieces[t - 1] : t - 1)}</span>`;
 const ordinal = n => n + (["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || "th");
@@ -10220,6 +10220,18 @@ const CH = (() => {
 
   /* ---------- patch notes: what changed in each update, biggest first ---------- */
   const PATCH = [
+    { v: "0.9", date: "10 December 2026", title: "3D characters and board pieces",
+      sum: "Every character in the game is now a proper 3D model: the one you make, the faces on the board and scores, the big roll, the podium and the shop. The dice, the dice tray, the money and the board squares have been rendered in 3D too.",
+      major: ["New: 3D characters. Every head shape, hairstyle, facial hair, glasses, hat, top, bottoms, shoes and build in the character maker has been modelled and rendered, with real lighting and shadows. Your colour choices still work on all of it.",
+        "New: the faces keep their expressions. Happy, smug, shocked, worried and the rest still show on the 3D heads, so the big roll and the podium still react.",
+        "New: rendered dice. Ivory dice with dimpled pips and a red one-spot, on the board, in the big roll and in Who goes first.",
+        "New: a wooden dice tray with green baize for the big roll."],
+      minor: ["New: the money is rendered. Banknotes and gold coins in the cash showers, a wad of notes on each team's cash and a banded bundle on the pot.",
+        "Change: every board square has a raised, bevelled edge.",
+        "Change: hats sit properly on tall hairstyles, and hair is tucked in under them.",
+        "Change: Career belts tie round the 3D body."],
+      small: ["Note: the site cast on the home screen (the worker, the supervisor and the new starter), the Auditor and the CEO stay as drawings for now.",
+        "Note: the one-file version carries all the 3D art inside it, so it still works with no internet. It's a bigger file because of it."] },
     { v: "0.8", date: "9 December 2026", title: "New sounds and a proper narrator voice",
       sum: "Every sound in the game has been remade. They're built from recordings of real instruments (marimba, brass, glockenspiel, timpani) and properly modelled dice, coins, cards and till, with a bit of room sound, instead of computer beeps. The narrator now works in the Android app using your phone's own voices, and you can pick the voice and how fast it reads.",
       major: ["New: all 39 sounds remade, so they're not tinny any more. The fanfares and stings are real brass and percussion, the good and bad news are marimba and vibraphone, and the dice, coins, cards, till, stamp and footsteps are modelled properly. They're all balanced to the same loudness and tuned so a phone speaker can actually play them.",
@@ -10579,6 +10591,8 @@ const CH = (() => {
 <script src="skin/icons.js"></script>
 <script src="skin/sounds.js"></script>
 <script src="skin/art.js"></script>
+<script src="skin/3d/layers.js"></script>
+<script src="skin/ch3d.js"></script>
 <script src="skin/skin.js"></script>
 </body>
 </html>

@@ -405,6 +405,14 @@
   // the big money moments: a shower of notes (and a few coins) instead of just coins
   const origBurst = window.coinBurst;
   const NOTE = [["#5DBB8A", "#2C7A55"], ["#5DBB8A", "#2C7A55"], ["#A07BE0", "#6440A8"], ["#F0A45C", "#B4621F"]];
+  // rendered notes and a coin (skin/3d/props); the one-file version carries them inside the page as CH3D_DATA
+  const PROP = {};
+  const prop = name => {
+    if (!PROP[name]) { const im = new Image(); const d = window.CH3D_DATA && window.CH3D_DATA["props/" + name]; im.src = d || "skin/3d/props/" + name + ".webp"; PROP[name] = im; }
+    const im = PROP[name]; return im.complete && im.naturalWidth ? im : null;
+  };
+  const NOTE_IMG = ["note_green", "note_green", "note_purple", "note_orange"];
+  try { NOTE_IMG.concat(["coin"]).forEach(prop); } catch (e) {}
   function noteBurst(from, n) {
     const r0 = from.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height * .45;
     const cv = document.createElement("canvas"); cv.className = "confetti"; document.body.appendChild(cv);
@@ -413,7 +421,7 @@
     const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
     const u = Math.max(11, Math.min(22, W / 55)), sym = (CURS[curKey()] || {}).coin || "£", ink = typeof INK !== "undefined" ? INK : "#141B3A";
     const ps = Array.from({ length: n }, (_, i) => ({ note: i % 4 !== 3, x: cx + (Math.random() - .5) * 40, y: cy, vx: (Math.random() - .5) * 15, vy: -Math.random() * 13 - 7,
-      a: (Math.random() - .5) * 1.2, va: (Math.random() - .5) * .12, sp: Math.random() * 6, vs: .06 + Math.random() * .12, c: NOTE[i % NOTE.length], sw: Math.random() * 6 }));
+      a: (Math.random() - .5) * 1.2, va: (Math.random() - .5) * .12, sp: Math.random() * 6, vs: .06 + Math.random() * .12, c: NOTE[i % NOTE.length], img: NOTE_IMG[i % NOTE_IMG.length], sw: Math.random() * 6 }));
     const t0 = performance.now(), D = 2600;
     const rr = (x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
     (function frame(now) {
@@ -426,6 +434,12 @@
         ctx.save(); ctx.translate(p.x, p.y); ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - .65) / .35);
         if (p.note) {
           const w = u * 2.3, h = u * 1.15; ctx.rotate(p.a); ctx.scale(1, Math.max(.18, Math.abs(Math.cos(p.sp))));
+          const im = prop(p.img);
+          if (im) {
+            ctx.drawImage(im, -w / 2, -h / 2, w, h);
+            ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.font = `800 ${Math.round(h * .5)}px "Bricolage Grotesque", system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(sym, -w * .24, 1);
+            ctx.restore(); return;
+          }
           const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, p.c[0]); g.addColorStop(1, p.c[1]);
           rr(-w / 2, -h / 2, w, h, 2.5); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = ink; ctx.stroke();
           rr(-w / 2 + 3.5, -h / 2 + 3.5, w - 7, h - 7, 1.5); ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.stroke();
@@ -433,6 +447,7 @@
           ctx.fillStyle = "#F2FFF6"; ctx.font = `800 ${Math.round(h * .55)}px "Bricolage Grotesque", system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(sym, w * .22, 1);
         } else {
           const r = u * .55; ctx.scale(Math.max(.15, Math.abs(Math.cos(p.sp))), 1);
+          const im = prop("coin"); if (im) { ctx.drawImage(im, -r, -r, r * 2, r * 2); ctx.restore(); return; }
           ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.fillStyle = "#FFD23F"; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = ink; ctx.stroke();
           ctx.beginPath(); ctx.arc(0, 0, r * .66, 0, 6.283); ctx.strokeStyle = "#D99A0B"; ctx.lineWidth = 2; ctx.stroke();
         }

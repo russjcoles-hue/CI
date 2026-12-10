@@ -427,3 +427,27 @@ html[data-sk-theme="brick"] { --table: #2E1613; --table-2: #3D1F1A; --table-3: #
   .hm-ui::-webkit-scrollbar { display: none; }
   .hm-title { font-size: 1.9rem; }
 }
+
+/* ---------- 3D board pieces: rendered dice, tray, notes and a bevel on every tile (art in skin/3d/props) ---------- */
+.die .f { background: url("3d/props/die1.webp") center / 100% 100% no-repeat; box-shadow: none; border-radius: calc(var(--s) * .16); }
+.die .f2 { background-image: url("3d/props/die2.webp"); } .die .f3 { background-image: url("3d/props/die3.webp"); }
+.die .f4 { background-image: url("3d/props/die4.webp"); } .die .f5 { background-image: url("3d/props/die5.webp"); }
+.die .f6 { background-image: url("3d/props/die6.webp"); }
+.die.blank .f { background-image: url("3d/props/die0.webp"); }
+.die i, .die .f1 i.on { visibility: hidden; }
+.rdie { background: url("3d/props/die0.webp") center / 100% 100% no-repeat; box-shadow: 0 .25em .5em rgba(0, 0, 0, .35); border-radius: .5em; }
+.rdie[data-v="1"] { background-image: url("3d/props/die1.webp"); } .rdie[data-v="2"] { background-image: url("3d/props/die2.webp"); }
+.rdie[data-v="3"] { background-image: url("3d/props/die3.webp"); } .rdie[data-v="4"] { background-image: url("3d/props/die4.webp"); }
+.rdie[data-v="5"] { background-image: url("3d/props/die5.webp"); } .rdie[data-v="6"] { background-image: url("3d/props/die6.webp"); }
+.rdie[data-v] i { visibility: hidden; }
+.br-tray { background: url("3d/props/tray.webp") center / 100% 100% no-repeat; box-shadow: 0 20px 40px rgba(0, 0, 0, .5); border-radius: 7%/11%; }
+.br-felt { inset: 6% 4.6%; background: none; box-shadow: none; }
+.br-felt::after { display: none; }
+#board > .tile::before { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  border: .8cqmin solid transparent; border-image: url("3d/props/bevel.png") 30 fill / .8cqmin stretch; }
+#board > .tile.hit::before, #board > .tile.corner::before { border-width: 1.1cqmin; border-image-width: 1.1cqmin; }
+html.sk-cash .team:not(.aud) .t-cash::before { background: url("3d/props/wad.webp") center / contain no-repeat; width: 1.15em; height: .8em; filter: drop-shadow(0 .05em .05em rgba(0, 0, 0, .35)); }
+html.sk-cash .pot .amt::before { background: url("3d/props/bundle.webp") center / contain no-repeat; width: 1.35em; height: .95em; filter: drop-shadow(0 .06em .06em rgba(0, 0, 0, .4)); }
+html.sk-cash .coin-fly, html.sk-cash .coin-fly:nth-child(3n), html.sk-cash .coin-fly:nth-child(4n) { border: 0; border-radius: 2px; background: url("3d/props/note_green.webp") center / 100% 100% no-repeat; box-shadow: 0 3px 6px rgba(0, 0, 0, .35); color: #fff; box-sizing: border-box; text-align: left; padding-left: 6px; }
+html.sk-cash .coin-fly:nth-child(3n) { background-image: url("3d/props/note_purple.webp"); }
+html.sk-cash .coin-fly:nth-child(4n) { background-image: url("3d/props/note_orange.webp"); }

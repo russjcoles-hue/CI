@@ -24,6 +24,12 @@ When the app opens it checks the latest release and offers the update.
 The app is a small WebView wrapper in `android/`: the game ships inside it, fonts included, so it works with no signal.
 The signing key in `android/` is fixed so each build installs over the last one.
 
+## 3D art
+
+The characters, dice, tray, money and board squares are rendered 3D art, in `skin/3d`.
+They're modelled in code and rendered in Blender by the scripts in `tools/ci3d`, which has its own README.
+`skin/ch3d.js` stacks and colours the character layers, so every option in the character maker works with any colours.
+
 ## Chess Coach
 
 A second app in the same repo, in `chess/`: a chess course for complete beginners (32 lessons), practice puzzles, game reviews with a rating and profile, Mate watch,

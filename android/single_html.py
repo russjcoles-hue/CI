@@ -8,11 +8,11 @@ Run it on the folder bundle_web.py makes (fonts already downloaded) or on the re
 Local stylesheets, scripts, fonts and icons go inside the file; the web-app manifest and offline worker are left out,
 because a file opened from disk can't use them.
 """
-import base64, mimetypes, os, re, sys
+import base64, json, mimetypes, os, re, sys
 
 
 def data_uri(path):
-    mime = mimetypes.guess_type(path)[0] or ("font/woff2" if path.endswith(".woff2") else "application/octet-stream")
+    mime = mimetypes.guess_type(path)[0] or {".woff2": "font/woff2", ".webp": "image/webp"}.get(os.path.splitext(path)[1], "application/octet-stream")
     with open(path, "rb") as f:
         return f"data:{mime};base64," + base64.b64encode(f.read()).decode()
 
@@ -26,6 +26,19 @@ def inline_css(css, base):
         p = os.path.normpath(os.path.join(base, ref))
         return f"url({data_uri(p)})" if os.path.exists(p) else m.group(0)
     return re.sub(r"url\(([^)]+)\)", swap, css)
+
+
+def embed_3d(d):
+    """The 3D character layers and board pieces, as data URIs, so the drawing code needn't fetch them."""
+    data = {}
+    for sub in ("", "props"):
+        folder = os.path.join(d, sub)
+        if not os.path.isdir(folder):
+            continue
+        for f in sorted(os.listdir(folder)):
+            if f.endswith((".webp", ".png")):
+                data[(sub + "/" if sub else "") + f.rsplit(".", 1)[0]] = data_uri(os.path.join(folder, f))
+    return "window.CH3D_DATA = " + json.dumps(data, separators=(",", ":")) + ";"
 
 
 def main(src, out):
@@ -47,6 +60,8 @@ def main(src, out):
         if not local(m.group(1)):
             return m.group(0)
         code = open(os.path.join(src, m.group(1)), encoding="utf-8").read().replace("</script", "<\\/script")
+        if m.group(1).endswith("3d/layers.js"):
+            code += "\n" + embed_3d(os.path.dirname(os.path.join(src, m.group(1))))
         return f"<script>\n{code}\n</script>"
     html = re.sub(r'<script src="([^"]+)"></script>', script, html)
 
