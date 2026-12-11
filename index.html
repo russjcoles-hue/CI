@@ -4048,7 +4048,7 @@ const hasAuditor = () => full() && !!G.cfg.auditor;
 const audName = () => G.cfg.auditorName || "The Auditor";
 const teamName = t => G.cfg.names[t - 1];
 const teamHex = t => C.colours[G.cfg.colours[t - 1]].hex;
-const tok = (t, cls = "") => `<span class="tok ${cls}" style="--c:${teamHex(t)}" role="img" aria-label="${esc(teamName(t) || "Team " + t)}">${pieceSvg(teamPiece(t))}</span>`;
+const tok = (t, cls = "") => `<span class="tok ${window.PIECE3D ? "c3" : ""} ${cls}" style="--c:${teamHex(t)}" role="img" aria-label="${esc(teamName(t) || "Team " + t)}">${pieceSvg(teamPiece(t), teamHex(t), typeof pieceOpts === "function" ? pieceOpts(t) : null)}</span>`;
 function rungName(s, lv) { const sq = SQ[s]; if (sq.type !== "Process" || lv <= 0) return "Not improved yet"; const L = C.ladders.find(l => l.name === sq.ladder); return L ? L.rungs[lv - 1] : "Level " + lv; }
 const stars = lv => "★".repeat(lv) + "☆".repeat(4 - lv);
 
@@ -4872,8 +4872,12 @@ const MOMENTS = {
     sub: `You started the turn in the red, so <b>${esc(SQ[P.slip].name)}</b> slips a level.`, kev: ["worry", "Watch the cash!"], sfx: [[0, "whoosh"], [900, "crack"], [960, "slip"]] }),
   speed: P => ({ c: "#FFC21A", title: "WHOA! SLOW DOWN!", cols: LETTER.amber, art: artSpeed(),
     sub: "<b>Three doubles in a row.</b> Moving too fast: straight to Waiting for Approval.", kev: ["panic", "Too fast!"], sfx: [[0, "zoom"], [520, "flash"], [950, "siren"]], flash: 540, shake: 560 }),
-  toprung: e => ({ c: "#B4F03C", title: "TOP RUNG!", cols: LETTER.lime, art: artLadder(e.imp, 4, false),
-    sub: `<b>${esc(SQ[e.imp].name)}</b> reaches ${esc(rungName(e.imp, 4))}: built into the work.`, kev: ["thumbs", pickOne(["That's how it's done!", "Standard work!", "Make it stick!"], e.A)],
+  improve: e => { const sq = SQ[e.imp], lv = e.st[e.imp] % 10;
+    return { c: (C.groups[sq.group] || {}).band || "#B4F03C", title: rungName(e.imp, lv).toUpperCase() + "!", cols: LETTER.lime, art: (window.SCENE_ART && window.SCENE_ART(e.imp, lv - 1, lv)) || artLadder(e.imp, lv, false),
+      sub: `<b>${esc(sq.name)}</b> climbs to ${esc(rungName(e.imp, lv))}. ${esc((window.SCENE_LINE && window.SCENE_LINE(e.imp, lv)) || "")}`, kev: ["thumbs", pickOne(["Look at that!", "Better already!", "One rung at a time!", "Now that's an improvement!"], e.A)],
+      sfx: [[0, "whoosh"], [650, "sparkle"], [1500, "tada"]] }; },
+  toprung: e => ({ c: "#B4F03C", title: "TOP RUNG!", cols: LETTER.lime, art: (window.SCENE_ART && window.SCENE_ART(e.imp, 3, 4)) || artLadder(e.imp, 4, false),
+    sub: `<b>${esc(SQ[e.imp].name)}</b> reaches ${esc(rungName(e.imp, 4))}: built into the work. ${esc((window.SCENE_LINE && window.SCENE_LINE(e.imp, 4)) || "")}`, kev: ["thumbs", pickOne(["That's how it's done!", "Standard work!", "Make it stick!"], e.A)],
     sfx: [[0, "whoosh"], [250, "tick"], [470, "tick"], [690, "tick"], [910, "tick"], [1450, "stamp"], [1500, "tada"]], confetti: 1500 }),
   card: P => {
     const kz = P.deck === 1, c = (kz ? C.kaizen : C.fire)[P.card - 1], deck = kz ? C.kaizen : C.fire, amt = P.cardc;
@@ -6683,8 +6687,8 @@ async function recCsv() {
 
 /* ---------- presenter view: a second window for the laptop, while the projector shows the game */
 const PV = { win: null, k: null, stopAt: 0, tick: null };
-function openPresenter() {
-  if (PV.win && !PV.win.closed) { PV.win.focus(); return; }
+function openPresenter(keep) {  // keep: opened from Present a game, so leave the setup where it is
+  if (PV.win && !PV.win.closed) { PV.win.focus(); if (keep) pvRender(); return; }
   const w = window.open("", "ci-presenter", "width=1000,height=760");
   if (!w) return openOv(sheetHead("Presenter view", "Blocked") + `<div class="sheet-body"><p style="margin:0">The browser blocked the second window. Allow pop-ups for this file (the icon at the right of the address bar), then try again.</p></div>`, true);
   PV.win = w; w.document.open();
@@ -6704,9 +6708,10 @@ function openPresenter() {
   w.document.addEventListener("click", e => { const b = e.target.closest("[data-pv]"); if (b) pvAct(b.dataset.pv); });
   w.document.addEventListener("keydown", e => { const k = e.key.toLowerCase(); if (k === " " || k === "arrowright" || k === "pagedown") { e.preventDefault(); pvAct("next"); } else if (k === "arrowleft" || k === "pageup") { e.preventDefault(); pvAct("back"); } });
   if (!PV.tick) PV.tick = setInterval(pvTick, 1000);
-  document.body.classList.add("presenting"); pvRender(); closeOv(); setTimeout(() => { if (G.cfg) renderAll(); }, 60);
+  document.body.classList.add("presenting"); pvRender(); if (keep) return; closeOv(); setTimeout(() => { if (G.cfg) renderAll(); }, 60);
 }
 function pvAct(a) {
+  if (window.presPvAct && window.presPvAct(a)) { setTimeout(pvRender, 50); return; }
   if (a === "next") { if (FX.active) { if (FX.active.onKey) FX.active.onKey({ key: " ", preventDefault() {} }); } else if (!$("#ov").hidden) closeOv(); else primary(); }
   else if (a === "back") { if (FX.active) FX.active.done(true); else storyBack(); }
   else if (a === "cheat") showCheatSheet(); else if (a === "reg") showRegister();
@@ -6724,7 +6729,9 @@ function pvTick() {
   d.getElementById("pv-now").textContent = fmtT(Date.now());
 }
 function pvRender() {
-  const w = PV.win; if (!w || w.closed || !G.cfg) return;
+  const w = PV.win; if (!w || w.closed) return;
+  if (window.presPv && window.presPv(w)) return;  // presenting: setup, the warm-up quiz, the before and after
+  if (!G.cfg) return;
   if (!isStory()) return ciPvRender(w);
   const d = w.document, ind = indOf(G.cfg), pl = storyPlan(ind), st = G.story, cur = st.k >= 0 ? ind.stops[st.k] : null, nxt = !st.done && st.k + 1 < pl.n ? ind.stops[st.k + 1] : null, p = indPeople();
   if (PV.k !== st.k) { PV.k = st.k; PV.stopAt = Date.now(); }
@@ -6958,7 +6965,8 @@ function showResults() {
     + `<div class="d-note">${esc(DECIDE_NOTE)}</div>`, "half");
   const objs = dCard("What we set out to learn", "And what the room actually did", `<ol class="obj-ev">${objFor(G.cfg.theme).map((o, i) => `<li><b>${esc(o)}</b><span>${esc(ev[i])}</span></li>`).join("")}</ol>`, "half");
   const talk = dCard("Talk about it", "Questions this game's numbers raise", `<ol class="d-qs">${ciTalk(st, sum, most, mostN, au).map(q => `<li>${esc(q)}</li>`).join("")}</ol>`, "wide");
-  openOv(sheetHead("Game over", "🏁 Results") + `<div class="sheet-body"><div class="dash">${hero}${kpis}${objs}${decide}${trend}${audits}${wasteCard}${stick}${quiz}${audCard}${talk}${commitCard}</div></div>
+  const warm = G.cfg.pq && G.cfg.pq.pre && window.PQ_HTML ? dCard("🧠 Warm-up quiz: before and after", "The same room, the start and the end of the game", window.PQ_HTML(G.cfg), "wide") : "";
+  openOv(sheetHead("Game over", "🏁 Results") + `<div class="sheet-body"><div class="dash">${hero}${kpis}${warm}${objs}${decide}${trend}${audits}${wasteCard}${stick}${quiz}${audCard}${talk}${commitCard}</div></div>
     <div class="sheet-foot dash-foot"><button class="btn" data-act="home">🏠 Main menu</button>${cpuGame() ? "" : `<button class="btn" data-act="export">⬇️ Export results</button>${CAP.db ? (G.hsSaved ? `<button class="btn" data-act="hs">🏆 On the high scores ✓</button>` : (canSaveHS() ? `<button class="btn" data-act="hs-save">🏆 Save to high scores</button>` : `<button class="btn" data-act="hs">🏆 High scores</button>`)) : ""}<button class="btn" data-act="scores">📊 Scores table</button><button class="btn" data-act="certs">🎓 Certificates</button><button class="btn" data-act="commit">✍️ Commitments</button><button class="primary" data-act="debrief" data-focus>💬 Full debrief</button>`}${cpuGame() ? `<button class="btn" data-act="scores">📊 Scores table</button><button class="primary" data-act="solo-again">🔁 Play again</button>` : ""}</div>`);
   $("#ov .sheet").classList.add("dash-sheet");
   DASH.draw = () => {
@@ -7014,19 +7022,26 @@ function showStoryResults() {
 
 /* the pieces: bits of CI kit instead of plain numbered counters */
 const PS = `fill="none" stroke="#141B3A" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"`;
-const PIECES = [
-  ["Cog", `<circle cx="12" cy="12" r="5.4" ${PS}/><circle cx="12" cy="12" r="1.9" fill="#141B3A"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M12 2.8v3" ${PS} stroke-width="2.6" transform="rotate(${a} 12 12)"/>`).join("")}`],
-  ["Bright idea", `<path d="M9.3 17.4h5.4M10.2 20.6h3.6M12 3.2a6 6 0 0 0-3.6 10.8c.7.6 1 1.3 1 2.1v1.3h5.2v-1.3c0-.8.3-1.5 1-2.1A6 6 0 0 0 12 3.2z" ${PS}/>`],
-  ["Clipboard", `<rect x="5.6" y="4.6" width="12.8" height="16.4" rx="2" ${PS}/><rect x="9" y="2.6" width="6" height="3.8" rx="1.1" fill="#141B3A"/><path d="M8.9 12.2l2 2 4.3-4.3M8.9 17.4h6.2" ${PS}/>`],
-  ["Stopwatch", `<circle cx="12" cy="13.6" r="7" ${PS}/><path d="M12 13.6V9.7M9.9 2.9h4.2M12 2.9v3.7M17.9 7l1.5-1.5" ${PS}/>`],
-  ["Magnifier", `<circle cx="10.2" cy="10.2" r="6" ${PS}/><path d="M14.7 14.7l5.7 5.7" ${PS} stroke-width="3.2"/>`],
-  ["Hard hat", `<path d="M4.4 16.6a7.6 7.6 0 0 1 15.2 0M2.7 17.4h18.6M10 9.4V6.1h4v3.3" ${PS}/>`],
-  ["Spanner", `<path d="M14.6 3.6a4.7 4.7 0 0 0-5.2 6.3l-5.6 5.6a1.9 1.9 0 0 0 2.7 2.7l5.6-5.6a4.7 4.7 0 0 0 6.3-5.2l-2.7 2.7-2.4-.6-.6-2.4z" ${PS}/>`],
-  ["Target", `<circle cx="12" cy="12" r="8.3" ${PS}/><circle cx="12" cy="12" r="4.4" ${PS}/><circle cx="12" cy="12" r="1.5" fill="#141B3A"/>`]
+const PIECES = [  // [name, flat icon, 3D counter id]. The skin draws the 3D counter in the team's colour; the icon is the fallback
+  ["Hard hat", `<path d="M4.4 16.6a7.6 7.6 0 0 1 15.2 0M2.7 17.4h18.6M10 9.4V6.1h4v3.3" ${PS}/>`, "hardhat"],
+  ["Hi-vis", `<path d="M8.5 3.4L5 6.4V20.6h5.2v-7h3.6v7H19V6.4l-3.5-3-3.5 4z" ${PS}/><path d="M5.4 12.6h4.6M14 12.6h4.6M5.4 16.4h4.6M14 16.4h4.6" ${PS}/>`, "hivis"],
+  ["Hammer", `<path d="M5 20.4l8.6-8.6" ${PS} stroke-width="3"/><path d="M10.6 6.3l3.2-3.2 3 1.6 3.6 3.6-2 2-3-1-2.6 2.6-3-3z" ${PS}/>`, "hammer"],
+  ["Drill", `<path d="M3.6 7.4h11.6v5.4H3.6zM15.2 9.2h3.4M18.6 10.1h2.4M6.6 12.8l-1.4 6.4h4.6l1-6.4M4.4 19.2h6.6" ${PS}/>`, "drill"],
+  ["Cement mixer", `<path d="M7.8 5.4l9.4 3.2-2.4 7.1-9.4-3.2zM10.4 15.2l-3 4.4M13.4 16.2l3 3.8" ${PS}/><circle cx="6.6" cy="19.6" r="1.6" fill="#141B3A"/>`, "mixer"],
+  ["Forklift", `<path d="M3.4 17.4V10.6h5.2l2.2 3.6v3.2zM4.4 10.6V5.4h4.4l1.6 5.2M14.6 3.6v14.2h6M14.6 17.8h6" ${PS}/><circle cx="5.6" cy="18.6" r="1.7" fill="#141B3A"/><circle cx="10.6" cy="18.6" r="1.7" fill="#141B3A"/>`, "forklift"],
+  ["Digger", `<path d="M3 17.6h10.2M3.6 14.6h9v3H3.6zM5.6 14.6v-4h4.6l1.4 4M10.6 10.6l5-5.6 3.6 6.6-2.4 1.8" ${PS}/>`, "digger"],
+  ["Lorry", `<path d="M2.6 6.4h11v10.4h-11zM13.6 9.6h4.2l3 3.6v3.6h-7.2" ${PS}/><circle cx="6.4" cy="17.6" r="1.8" fill="#141B3A"/><circle cx="17.4" cy="17.6" r="1.8" fill="#141B3A"/>`, "lorry"],
+  ["Minivan", `<path d="M2.8 16.2V9.4c0-1.6 1-2.8 2.6-2.8h8.4l4.6 4.4 2.8.8v4.4zM6.4 6.6v4.4h11.4" ${PS}/><circle cx="7" cy="16.8" r="1.8" fill="#141B3A"/><circle cx="16.6" cy="16.8" r="1.8" fill="#141B3A"/>`, "minivan"],
+  ["Dog", `<path d="M7.2 8.6c0-3 2.2-4.8 4.8-4.8s4.8 1.8 4.8 4.8v5.4c0 2.8-2.2 4.8-4.8 4.8S7.2 16.8 7.2 14zM7.2 8l-3 5.4M16.8 8l3 5.4" ${PS}/><circle cx="10.2" cy="10.4" r="1" fill="#141B3A"/><circle cx="13.8" cy="10.4" r="1" fill="#141B3A"/><path d="M11 14.4h2" ${PS}/>`, "dog"],
+  ["Cat", `<path d="M6 7.6V3.6l3.6 3a8 8 0 0 1 4.8 0l3.6-3v4c1 1.2 1.6 2.8 1.6 4.6 0 4-3.4 6.8-7.6 6.8S4.4 16.2 4.4 12.2c0-1.8.6-3.4 1.6-4.6z" ${PS}/><circle cx="9.6" cy="11.6" r="1" fill="#141B3A"/><circle cx="14.4" cy="11.6" r="1" fill="#141B3A"/>`, "cat"],
+  ["Rabbit", `<path d="M9.4 9.2C8 7 7.6 3.4 9 2.6s2.6 2.4 2.8 5.8M14.6 9.2C16 7 16.4 3.4 15 2.6s-2.6 2.4-2.8 5.8" ${PS}/><circle cx="12" cy="14.6" r="5.6" ${PS}/><circle cx="10" cy="13.8" r="1" fill="#141B3A"/><circle cx="14" cy="13.8" r="1" fill="#141B3A"/>`, "rabbit"]
 ];
-const pieceSvg = i => `<svg viewBox="0 0 24 24" aria-hidden="true">${PIECES[((i % PIECES.length) + PIECES.length) % PIECES.length][1]}</svg>`;
+const pieceIdx = i => ((i % PIECES.length) + PIECES.length) % PIECES.length;
+/* a piece: the 3D counter in its team's colour when the skin's loaded (o: finish and add-ons), else the flat icon */
+const pieceSvg = (i, hex, o) => { const p = PIECES[pieceIdx(i)]; if (hex && window.PIECE3D) { try { const h = window.PIECE3D(p[2], hex, o); if (h) return h; } catch (e) {} } return `<svg viewBox="0 0 24 24" aria-hidden="true">${p[1]}</svg>`; };
+const pieceOpts = t => (window.PIECE_OPTS && G.cfg) ? window.PIECE_OPTS(t) : null;  // your finish and add-ons, bought in the Career shop
 const teamPiece = t => { const p = G.cfg && G.cfg.pieces; return p && p[t - 1] != null ? p[t - 1] : t - 1; };
-const sTok = (t, cls = "") => `<span class="tok ${cls}" style="--c:${sTeamHex(t)}" role="img" aria-label="${esc(sTeamName(t))}">${pieceSvg(t)}</span>`;
+const sTok = (t, cls = "") => `<span class="tok ${window.PIECE3D ? "c3" : ""} ${cls}" style="--c:${sTeamHex(t)}" role="img" aria-label="${esc(sTeamName(t))}">${pieceSvg(t, sTeamHex(t))}</span>`;
 function markOccupied() {  // a soft ring in the team's colour round every square a piece is on, stronger for whoever's turn it is
   document.querySelectorAll(".tile.occ").forEach(el => { el.classList.remove("occ", "occ-go"); el.style.removeProperty("--occ"); });
   document.querySelectorAll(".tokens").forEach(tk => {
@@ -7046,7 +7061,7 @@ function rollNext() {  // after everyone due has rolled: any teams still level r
 }
 const rdie = v => `<div class="rdie" data-v="${v || 0}">${[...Array(9).keys()].map(k => `<i class="${v && PIPS[v].includes(k) ? "on" : ""}"></i>`).join("")}</div>`;
 const rcName = t => esc(ROLL.cfg.names[t - 1]), rcHex = t => C.colours[ROLL.cfg.colours[t - 1]].hex;
-const rcTok = t => `<span class="tok" style="--c:${rcHex(t)}">${pieceSvg((ROLL.cfg.pieces || [])[t - 1] != null ? ROLL.cfg.pieces[t - 1] : t - 1)}</span>`;
+const rcTok = t => `<span class="tok ${window.PIECE3D ? "c3" : ""}" style="--c:${rcHex(t)}">${pieceSvg((ROLL.cfg.pieces || [])[t - 1] != null ? ROLL.cfg.pieces[t - 1] : t - 1, rcHex(t))}</span>`;
 const ordinal = n => n + (["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || "th");
 function showRollOff(cfg) { ROLL.cfg = cfg; ROLL.rolls = {}; ROLL.last = {}; ROLL.pending = rollTeams(); ROLL.tie = []; ROLL.busy = false; drawRollOff(); }
 function drawRollOff(msg) {
@@ -7175,7 +7190,7 @@ function ciPvRender(w) {
   else cur = `<span class="kind">Up next</span><h1>${tok(team)} ${esc(teamName(team))} rolls</h1><p class="dim">Turn ${nx.A}. Press Next (or Space) to roll.</p>${box("Did you know?", $("#dyk-txt") ? $("#dyk-txt").textContent : "")}`;
   d.getElementById("pv-cur").innerHTML = cur;
   const st = stats().sort((a, b) => a.rank - b.rank || a.t - b.t);
-  d.getElementById("pv-side").innerHTML = `${QZ_NOW ? "" : box("⏭ Coming up", ciPrompt().next)}${ttLimit() && P ? `<div class="box"><b>Turn timer</b><span style="font:800 26px ui-monospace,Consolas,monospace">${ttLeft() ? mmss(ttLeft() + 999) : "Time!"}</span></div>` : ""}
+  d.getElementById("pv-side").innerHTML = `${QZ_NOW ? "" : box("⏭ Coming up", ciPrompt().next)}${window.PV_HOW && G.cfg.present && !over && (P ? P.rnd : nx.rnd) <= 2 ? box("How it works (first two rounds)", `<ul>${window.PV_HOW.map(([i, t]) => `<li>${i} ${esc(t)}</li>`).join("")}</ul>`, "", true) : ""}${ttLimit() && P ? `<div class="box"><b>Turn timer</b><span style="font:800 26px ui-monospace,Consolas,monospace">${ttLeft() ? mmss(ttLeft() + 999) : "Time!"}</span></div>` : ""}
     <div class="box"><b>Net worth</b>${st.map(s => `<div><span style="color:${teamHex(s.t)}">●</span> ${esc(teamName(s.t))}: ${money(s.nw)}</div>`).join("")}</div>
     <div class="box"><b>Cost of poor quality pot</b>${money(G.S.pot)}</div>
     ${G.commit && (G.commit.teams) ? `<div class="box"><b>Commitments</b>${[...Array(G.cfg.teams).keys()].map(i => i + 1).filter(cmHas).map(t => `<div>${esc(teamName(t))}: ${esc(cmOf(t).what)}</div>`).join("") || "None yet"}</div>` : ""}`;
@@ -7629,7 +7644,8 @@ function hmItems() {
   const cont = savedLine();
   const bd = boardNow(), sign = (SIGNS.find(s => s[0] === bd) || SIGNS[0])[1], qi = bd === "ind" ? quickInd().pk : null;
   const quick = bd === "ind" ? ["quick", "Quick start", `▶ ${qi ? (qi.short || qi.title) : "The induction"}, with the usual settings`] : ["quick", "Quick play", `🤖 You vs 2 computer teams · ${sign} · ${LEVELS[cpuPref("level", "normal", Object.keys(LEVELS))].name}`];
-  return [...(cont ? [["continue", "Continue", cont]] : []), quick, ["play", "Play", PROD.id === "ind" ? "Pick an induction, set it up, go" : "Pick a board, set it up, go"], ["settings", "Settings", "Sound, narrator, your logo and colour"]];
+  const pres = window.presItem ? window.presItem(bd) : null;
+  return [...(cont ? [["continue", "Continue", cont]] : []), quick, ["play", "Play", PROD.id === "ind" ? "Pick an induction, set it up, go" : "Pick a board, set it up, go"], ...(pres ? [pres] : []), ["settings", "Settings", "Sound, narrator, your logo and colour"]];
 }
 /* the noticeboard under the menu: today's challenge and your record, pinned up rather than taking a menu line each */
 function hmNotes() {
@@ -7682,6 +7698,14 @@ function boardNow() {
 function setBoard(id) { if (!ROOMS.includes(id)) return; try { localStorage.setItem(KEY + "-board", id); } catch (e) {} }
 const quickTheme = () => { const b = boardNow(); return b === "ind" ? "ci" : b; };
 function quickInd() { const c = HOME.last || {}; const id = c.mode === "story" && (c.induction === "mine" ? MYIND : C.induction[c.induction]) ? c.induction : indFirst(); return { id, pk: id === "mine" ? MYIND : C.induction[id] }; }
+/* the piece for a seat: yours is the one you picked (Career shop, or the character maker); each computer player has its own */
+const CPU_PIECE = { careful: "forklift", quick: "hammer", proper: "cat", spender: "lorry" };
+function seatPiece(p) {
+  const mine = window.MY_PIECE ? pieceIdx(window.MY_PIECE()) : 0;
+  if (p.me || !p.style) return mine;
+  let k = PIECES.findIndex(x => x[2] === CPU_PIECE[p.style]); if (k < 0) k = (mine + 3 + p.col * 4) % PIECES.length;
+  return k === mine ? (k + 5) % PIECES.length : k;
+}
 /* Quick play's seats: two computer players with different styles, and a roll for who goes first (going first is worth a few points) */
 function quickSeats(rnd = Math.random) {
   const keys = Object.keys(STYLES); for (let i = keys.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [keys[i], keys[j]] = [keys[j], keys[i]]; }
@@ -7689,7 +7713,7 @@ function quickSeats(rnd = Math.random) {
   ps.forEach(p => { p.roll = [1 + Math.floor(rnd() * 6), 1 + Math.floor(rnd() * 6)]; p.tot = p.roll[0] + p.roll[1]; p.tb = rnd(); });
   const order = ps.slice().sort((a, b) => b.tot - a.tot || b.tb - a.tb), cpu = [], styles = {};
   order.forEach((p, i) => { if (p.style) { cpu.push(i + 1); styles[i + 1] = p.style; } });
-  return { names: order.map(p => p.name), colours: order.map(p => p.col), pieces: order.map(p => p.col), cpu, styles, rolls: order.map(p => ({ name: p.name, me: p.me, roll: p.roll, tot: p.tot, tie: order.filter(q => q.tot === p.tot).length > 1 })) };
+  return { names: order.map(p => p.name), colours: order.map(p => p.col), pieces: order.map(p => seatPiece(p)), cpu, styles, rolls: order.map(p => ({ name: p.name, me: p.me, roll: p.roll, tot: p.tot, tie: order.filter(q => q.tot === p.tot).length > 1 })) };
 }
 function whoFirstPop(rolls) {
   if (!rolls || !rolls.length) return;
@@ -7734,6 +7758,8 @@ function pickSign(id) {
 }
 function homeAct(k) {
   if (k === "continue") return hideHome(() => { const s = loadSave(); if (s && s.cfg) { restore(s); renderAll(); setDyk(dykNow()); dealIn(); } });
+  if (window.PRES) window.PRES.on = false;
+  if (k === "present") return window.presentGame && window.presentGame();
   if (k === "quick") return quickPlay();
   if (k === "daily") return dailyPlay();
   if (k === "play") return playScreen(boardNow());
@@ -7912,7 +7938,7 @@ function showSettings(msg) {
       ${narrHtml()}
       <div class="field"><span class="lab">Big moments (the popups with artwork)</span>${seg("set-fx", [["1", "On"], ["0", "Off"]], FX.on ? 1 : 0)}</div></section>
     <section><h3>Playing the computer</h3><div class="field"><span class="lab">How good the computer is (Quick play)</span>${seg("set-level", Object.entries(LEVELS).map(([k, l]) => [k, l.name]), cpuPref("level", "normal", Object.keys(LEVELS)))}</div>
-      <div class="field"><span class="lab">How quickly it plays</span>${seg("set-speed", [["normal", "Normal"], ["fast", "Fast"]], cpuPref("speed", "normal", ["normal", "fast"]))}</div></section>
+      <div class="field"><span class="lab">How quickly it plays</span>${seg("set-speed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]], cpuSpeed())}<small class="note">Slow gives you time to follow each of its turns. Fast still pauses long enough to read what it did.</small></div></section>
     <section><h3>Money</h3><div class="field"><span class="lab">Currency (just the look: the sums stay the same. Inductions always use pounds, and the Safety board uses points until you pick one here)</span>${seg("set-cur", Object.entries(CURS).map(([k, c]) => [k, c.name]), CUR.k)}</div></section>
     <section><h3>Presenting</h3><div class="field"><span class="lab">Presenter prompts (what to say now, and what's coming next)</span>${seg("set-prompts", [["1", "On"], ["0", "Off"]], PROMPTS.on ? 1 : 0)}</div></section>
     <section><h3>Your company</h3><div class="field"><div class="brand-slot">${brandBox()}</div></div>
@@ -7928,7 +7954,7 @@ const SET_ACTS = {
   "set-fx": v => { if ((v === "1") !== FX.on) toggleFx(); showSettings(); },
   "set-cur": v => { if (!CURS[v]) return; CUR.k = v; CUR.set = true; try { localStorage.setItem(KEY + "-cur", v); } catch (e) {} if (G.cfg && !isStory()) { buildBoard(); renderAll(); } showSettings(); },
   "set-level": v => { if (!LEVELS[v]) return; try { localStorage.setItem(KEY + "-level", v); } catch (e) {} if (G.cfg && G.cfg.level && cpuGame()) G.cfg.level = v; if (HOME.on) hmMenuRefresh(); showSettings(); },
-  "set-speed": v => { try { localStorage.setItem(KEY + "-speed", v === "fast" ? "fast" : "normal"); } catch (e) {} showSettings(); },
+  "set-speed": v => { try { localStorage.setItem(KEY + "-speed", ["slow", "fast"].includes(v) ? v : "normal"); } catch (e) {} showSettings(); },
   "set-prompts": v => { setPrompts(v === "1"); showSettings(); },
   "set-tc": v => { try { localStorage.setItem(KEY + "-tc", v); } catch (e) {} showSettings(); },
   "tc-min": () => { TC.min = !TC.min; tcSync(); },
@@ -8585,7 +8611,8 @@ function renderTeams(V, animate) {
       <div class="t-name">${esc(teamName(t))}</div>
       <div class="t-cash num ${V.cash[t] < 0 ? "neg" : ""}" data-cash="${t}">${money(V.cash[t])}</div>
       <div class="t-sub num">Net worth ${money(nw[t - 1])}</div>
-      ${tags.length ? `<div class="tags">${tags.map(x => `<span class="tag-s">${esc(x)}</span>`).join("")}</div>` : ""}</div>`;
+      ${tags.length ? `<div class="tags">${tags.map(x => `<span class="tag-s">${esc(x)}</span>`).join("")}</div>` : ""}
+      ${isBot(t) && BOT.last && BOT.last[t] ? `<div class="t-last" title="${esc(BOT.last[t])}">Last go: ${esc(BOT.last[t].replace(/^landed on /, ""))}</div>` : ""}</div>`;
   }
   if (hasAuditor()) {
     const a = auditorStats(), rnd = G.P ? G.P.rnd : Math.min(E.peek(G.S, G.cfg).rnd, G.cfg.rounds), used = G.S.spotRound === rnd || (!!G.P && G.P.spot >= 0);
@@ -8680,7 +8707,7 @@ function restore(s) {
   if (typeof botTick === "function") botTick(1200);
   applyTheme(G.cfg.theme); buildBoard(); renderPresented();
 }
-function newGame(cfg) { HOME.keep = false; if (HOME.on) hideHome(); restore({ cfg, decisions: [], startedAt: Date.now() }); save(); closeOv(); renderAll(); setDyk(dykNow()); saveLast(cfg); dealIn(); }
+function newGame(cfg) { if (typeof BOT !== "undefined") BOT.last = {}; HOME.keep = false; if (HOME.on) hideHome(); restore({ cfg, decisions: [], startedAt: Date.now() }); save(); closeOv(); renderAll(); setDyk(dykNow()); saveLast(cfg); dealIn(); }
 async function roll() {
   if (isStory()) return storyNext();
   if (G.busy || G.P || isOver() || FX.active || TEST.on) return;
@@ -8771,9 +8798,10 @@ async function endTurn() {
   if (e.bought) soldTag(e.buysq, e.team);
   if (top) { if (!FX.on) { sfx("pass"); confetti([teamHex(e.team), "#FFD23F"], 70); } say([`${SQ[e.imp].name} hits the top rung. Built into the work!`], { fresh: true }); }
   if (set && !top) say([`That's the full set!`], { fresh: true });
-  if (FX.on && !isBot(e.team) && (set || top)) {  // busy while they play, so nobody rolls underneath them
+  const rung = e.imp >= 0 && !top && !!(window.SCENE_ART && window.SCENE_ART(e.imp, 0, 1));  // a square with a scene: watch it change
+  if (FX.on && !isBot(e.team) && (set || top || rung)) {  // busy while they play, so nobody rolls underneath them
     G.busy = true;
-    try { if (set) { await sleep(450); await moment("set", set); } if (top) await moment("toprung", e); } finally { G.busy = false; }
+    try { if (set) { await sleep(450); await moment("set", set); } if (top) await moment("toprung", e); else if (rung) await moment("improve", e); } finally { G.busy = false; }
   }
   if (cpuGame() && P.d1 && P.d1 === P.d2 && !isOver() && !(G.S.llog || []).some(l => l.rnd === e.rnd)) {  // single player: a double sets off a lightning round for everyone, one a round at most
     G.busy = true; try { await sleep(350); await lightningRound(P.team); } finally { G.busy = false; } renderAll();
@@ -8815,8 +8843,9 @@ function botPick(set, sty, lv, r) {  // which of the three options the computer 
 }
 const cpuPref = (k, def, ok) => { try { const v = localStorage.getItem(KEY + "-" + k); return ok.includes(v) ? v : def; } catch (e) { return def; } };
 const cpuLevel = () => LEVELS[(G.cfg && G.cfg.level) || cpuPref("level", "normal", Object.keys(LEVELS))] || LEVELS.normal;
-const cpuFast = () => cpuPref("speed", "normal", ["normal", "fast"]) === "fast";
-const botPace = ms => cpuFast() ? Math.round(ms * .35) : ms;
+const cpuSpeed = () => cpuPref("speed", "normal", ["slow", "normal", "fast"]);
+const cpuFast = () => cpuSpeed() === "fast";
+const botPace = ms => Math.round(ms * { slow: 1.6, normal: 1, fast: .4 }[cpuSpeed()]);
 const styleOf = t => STYLES[(G.cfg && G.cfg.styles && G.cfg.styles[t]) || ""] || null;
 const meTeam = () => { if (!G.cfg) return 1; for (let t = 1; t <= G.cfg.teams; t++) if (!isBot(t)) return t; return 1; };
 const botRand = () => (G.cfg && G.cfg.daily && typeof DAILY !== "undefined" && DAILY.rng) ? DAILY.rng() : Math.random();
@@ -8847,7 +8876,10 @@ function botTick(delay = 650) {  // if it's the computer's go, take it. Waits wh
     if (G.P) {
       if (!isBot(G.P.team)) return;
       const P = G.P; botDecide(); { const v0 = view.__bot; renderAll(true); if (v0) { const V = view(); moneyMoves(v0.cash, v0.pot, V.cash, V.pot, { team: P.team }); } }
-      botNote(P.team, botSummary(P)); await sleep(botPace(1900));
+      const sum = botSummary(P); botNote(P.team, sum);
+      (BOT.last = BOT.last || {})[P.team] = sum.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").replace(teamName(P.team) + " ", "").trim();  // shown on their card till their next go
+      renderTeams(view(), false);
+      await sleep(Math.max(cpuFast() ? 1500 : 0, botPace(1900)));  // long enough to read what it did, even on Fast
       if (G.P && isBot(G.P.team) && !G.busy && !FX.active && $("#ov").hidden) endTurn(); else botTick(800);
       return;
     }
@@ -8951,7 +8983,7 @@ function showMenu() {
       isOver() && b("commit", "✍️ Commitments"), quizOn() && !G.P && !isOver() && !TEST.on && b("round", "🧠 Quiz round now"), full() && !isOver() && G.S.rnd < G.cfg.rounds && b("endround", "⏹ End after this round"),
       b("log", "📜 Game log"), b("export", "⬇️ Export results"), b("new", "🆕 New game"), TEST.on && b("test", "🧪 Leave test mode")])}${
     sec("Practise", [b("whys", "🔍 5 Whys"), b("roleplay", "🎭 Role-plays")])}${
-    sec("Presenting", [prm, a("pv-open", "🖥️ Presenter view"), b("myq", "✏️ Your quiz questions"), b("full", "⛶ Full screen")])}${set}</div>`, true);
+    sec("Presenting", [prm, a("pv-open", "🖥️ Presenter view"), window.qbOpen && a("qb-open", "📚 Question bank"), G.cfg.pq && G.cfg.pq.pre && a("pq-res", "🧠 Before and after"), b("myq", "✏️ Your quiz questions"), b("full", "⛶ Full screen")])}${set}</div>`, true);
 }
 function confirmBox(title, text, okLabel, act) {
   openOv(sheetHead("Check", esc(title)) + `<div class="sheet-body"><p style="margin:0">${esc(text)}</p></div>
@@ -8968,7 +9000,7 @@ function tileInfo(i) {
     rows += `<dt>Each rung</dt><dd class="num">${money(sq.upg)}</dd>`;
     if (full()) rows += `<dt>${esc(gname(sq.group))} set</dt><dd>${esc(set.join(", "))}. Own them all and rent here doubles until it's improved.</dd>`;
     const L = C.ladders.find(l => l.name === sq.ladder);
-    extra = `<div><h3>${esc(sq.ladder)} ladder: rent at each rung</h3><div class="ladder">${[0, 1, 2, 3, 4].map(k => `<div class="${owner && k === lv ? "cur" : ""}"><span>${k ? esc(L.rungs[k - 1]) : "Not improved"}</span><span class="num">${money(sq.rent * C.rentMult[k])}${k === 0 && full() ? ` (${money(sq.rent * 2)} with the full set)` : ""}</span></div>`).join("")}</div></div>`;
+    extra = (window.SCENE_STRIP ? window.SCENE_STRIP(i, owner ? lv : 0) : "") + `<div><h3>${esc(sq.ladder)} ladder: rent at each rung</h3><div class="ladder">${[0, 1, 2, 3, 4].map(k => `<div class="${owner && k === lv ? "cur" : ""}"><span>${k ? esc(L.rungs[k - 1]) : "Not improved"}</span><span class="num">${money(sq.rent * C.rentMult[k])}${k === 0 && full() ? ` (${money(sq.rent * 2)} with the full set)` : ""}</span></div>`).join("")}</div></div>`;
   }
   if (sq.type === "Cycle") rows += `<dt>Rent</dt><dd class="num">£25 · £50 · £100 · £200 for 1 to 4 PDCA squares</dd>`;
   if (sq.type === "Tool") rows += `<dt>Rent</dt><dd>Dice total × ${C.toolMult.join(", × ")} for 1, 2 or 3 tools</dd>`;
@@ -9231,7 +9263,7 @@ function showSetup(first, keep) {
   if (typeof HOME !== "undefined" && HOME.on) HM_TOP = "setup";
   openOv(sheetHead("New game", "Set up the table", canClose) + `<div class="sheet-body"><div class="setup-grid">
     <section id="su-left"><h3>Teams</h3><div class="seg">${[2, 3, 4].map(n => `<button data-su="teams" data-v="${n}">${n} teams</button>`).join("")}</div>
-      <div class="seg su-cpu"><button data-su="cpu" data-v="0">All people</button><button data-su="cpu" data-v="1">🤖 Team 1 vs the computer</button></div><div class="su-rows" id="su-rows"></div>
+      <div class="seg su-cpu"><button data-su="cpu" data-v="0">All people</button><button data-su="cpu" data-v="1">🤖 Team 1 vs the computer</button></div><div class="su-rows" id="su-rows"></div><div id="su-pres"></div>
       <div class="field su-chars" style="margin-top:1em"><span class="lab">Characters</span><div class="seg"><button data-su="chars" data-v="0">Off</button><button data-su="chars" data-v="1">🧑‍🎨 Everyone makes their own</button></div>
         <small class="note" id="su-chars-note"></small></div></section>
     <section style="display:grid;gap:1em;align-content:start">
@@ -9307,10 +9339,16 @@ function drawSetup() {
     <div class="chips">${packIds.map(id => { const p = qPack(id); return `<button class="chip ${SU.qpacks.includes(id) ? "on" : ""}" data-su="qpack" data-v="${id}">${p.icon} ${esc(p.name)} <span class="p">${p.q.length}${p.penalty === false ? " · no penalty" : ""}</span></button>`; }).join("")}<button class="chip" data-act="myq">✏️ ${MYQ ? "Edit your questions" : "Add your own"}</button></div>` : "";
   let h = "";
   for (let t = 1; t <= SU.teams; t++) {
-    h += `<div class="su-row"><button class="tok su-piece" style="--c:${C.colours[SU.colours[t - 1]].hex}" data-su="piece" data-t="${t}" title="${PIECES[SU.pieces[t - 1]][0]}: click to change" aria-label="Team ${t} piece: ${PIECES[SU.pieces[t - 1]][0]}. Click to change">${pieceSvg(SU.pieces[t - 1])}</button><input type="text" id="su-name-${t}" maxlength="28" value="${esc(SU.names[t - 1])}" aria-label="Team ${t} name">
+    h += `<div class="su-row"><button class="tok su-piece ${window.PIECE3D ? "c3" : ""}" style="--c:${C.colours[SU.colours[t - 1]].hex}" data-su="piece" data-t="${t}" title="${PIECES[pieceIdx(SU.pieces[t - 1])][0]}: tap to change" aria-label="Team ${t} piece: ${PIECES[pieceIdx(SU.pieces[t - 1])][0]}. Tap to change" aria-expanded="${SU.pickT === t}">${pieceSvg(SU.pieces[t - 1], C.colours[SU.colours[t - 1]].hex)}</button><input type="text" id="su-name-${t}" maxlength="28" value="${esc(SU.names[t - 1])}" aria-label="Team ${t} name">
       <div class="sw">${C.colours.map((c, k) => `<button class="swb ${SU.colours[t - 1] === k ? "on" : ""}" style="--c:${c.hex}" data-su="col" data-t="${t}" data-v="${k}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div></div>`;
   }
-  $("#su-rows").innerHTML = h + `<div class="note su-pnote">Tap a team's piece to swap it: ${PIECES.map(p => p[0].toLowerCase()).join(", ")}.</div>`;
+  { const pb = $("#su-pres"); if (pb) pb.innerHTML = window.PRES && window.PRES.on ? `<div class="callout su-presnote">🖥️ <b>You're presenting.</b> Your notes are in the other window. Name the teams, pick the rounds, then Start: the warm-up quiz comes first. <button class="chip" data-act="qb-open">📚 Question bank</button></div>` : ""; }
+  $("#su-rows").innerHTML = h + `<div class="note su-pnote">Tap a team's piece to pick another: ${PIECES.map(p => p[0].toLowerCase()).join(", ")}.</div>`;
+  if (SU.pickT && SU.pickT <= SU.teams) {  // the picker, under the team that's choosing
+    const t = SU.pickT, used = SU.pieces.slice(0, SU.teams), hex = C.colours[SU.colours[t - 1]].hex, row = $("#su-rows").querySelectorAll(".su-row")[t - 1];
+    if (row) row.insertAdjacentHTML("afterend", `<div class="su-pick" role="group" aria-label="Pick a piece for team ${t}">${PIECES.map((p, k) => { const by = used.indexOf(k) + 1;
+      return `<button class="su-pk ${k === pieceIdx(SU.pieces[t - 1]) ? "on" : ""}" data-su="pk" data-t="${t}" data-v="${k}" ${by && by !== t ? "disabled" : ""} title="${esc(p[0])}${by && by !== t ? `: team ${by} has it` : ""}"><span class="tok ${window.PIECE3D ? "c3" : ""}" style="--c:${hex}">${pieceSvg(k, hex)}</span><small>${esc(p[0])}</small></button>`; }).join("")}</div>`);
+  }
   const fullMode = SU.mode === "full";
   $("#su-modebox").innerHTML = fullMode
     ? `<ul><li>No improving until you've been round the board once.</li><li>Own a whole colour group: unimproved rent doubles.</li><li>Longer games, up to 20 rounds.</li></ul>
@@ -9354,7 +9392,8 @@ function setupAction(el) {
   if (k === "chars") SU.chars = el.dataset.v === "1";
   if (k === "timer") SU.timer = +el.dataset.v;
   if (k === "rolloff") SU.rolloff = el.dataset.v === "1";
-  if (k === "piece") { const t = +el.dataset.t, used = SU.pieces.slice(0, SU.teams); let p = SU.pieces[t - 1]; for (let i = 1; i <= PIECES.length; i++) { const c = (p + i) % PIECES.length; if (!used.includes(c)) { SU.pieces[t - 1] = c; break; } } }
+  if (k === "piece") { const t = +el.dataset.t; SU.pickT = SU.pickT === t ? 0 : t; }
+  if (k === "pk") { const t = +el.dataset.t, v = +el.dataset.v; if (!SU.pieces.slice(0, SU.teams).some((p, i) => i !== t - 1 && pieceIdx(p) === v)) SU.pieces[t - 1] = v; SU.pickT = 0; }
   if (k === "quiz") SU.quiz = el.dataset.v;
   if (k === "ind") { SU.induction = el.dataset.v; delete SU.answer; delete SU.conf; }  // a different pack brings its own default for answering
   if (k === "answer") SU.answer = el.dataset.v;
@@ -9395,8 +9434,9 @@ function startFromSetup() {
     if (cfg.mode === "full" && SU.rolloff !== false && cfg.teams > 1) return showRollOff(cfg);
     newGame(cfg);
   };
-  if (cfg.chars && !SU.test && typeof openCreator === "function") return teamChars(cfg, SU.looks || {}, go);
-  go();
+  const begin = () => { if (!SU.test && window.presStart && window.presStart(cfg, go)) return; go(); };
+  if (cfg.chars && !SU.test && typeof openCreator === "function") return teamChars(cfg, SU.looks || {}, begin);
+  begin();
 }
 /* Characters on: each team that isn't the computer makes a character (and can rename the team) before the game starts.
    Kept in the game's settings by team name, so they follow the team through the roll-off, saves and rematches */
@@ -9476,12 +9516,12 @@ function csvText() {
   const head = ["GameID", "Status", "Date", "StartTime", "Session", "GameType", "Auditor", "Rounds", "TurnsPlayed", "Teams", "GameCode", "StartingCash", "MonthEndPay",
     "Rank", "Title", "Team", "NetWorth", "Cash", "SquaresOwned", "RungsHeld", "TopRungProcesses", "Countermeasures", "WastesLanded", "RentPaid", "RentEarned",
     "TurnsWaiting", "AuditsA_QuickFix", "AuditsB_Review", "AuditsC_ProperFix", "SpotAudits", "SpotAuditPasses", "PaidIntoPot", "WonFromPot", "LostToSlipping",
-    "FollowUpsToCome", "PotLeft", "QuizRight", "QuizWrong", "QuizPasses", "QuizMoney", "Board", "Facilitator", "TeamMembers", "Commitment", "Where", "Owner", "ByWhen", "CheckIn"];
+    "FollowUpsToCome", "PotLeft", "QuizRight", "QuizWrong", "QuizPasses", "QuizMoney", "Board", "Facilitator", "TeamMembers", "Commitment", "Where", "Owner", "ByWhen", "CheckIn", "WarmUpBelt", "WarmUpBefore", "WarmUpAfter", "WarmUpOutOf"];
   const body = rows.map(s => [gameId(), gs.final ? "Final" : "In progress", st.date, `${st.time.slice(0, 2)}:${st.time.slice(2)}`, G.cfg.session || "",
     full() ? "Full game" : "Classic", hasAuditor() ? audName() : "", G.cfg.rounds, G.S.log.length, G.cfg.teams, G.cfg.code, G.cfg.cash, G.cfg.pay,
     s.rank, plainTitle(s.title), teamName(s.t), s.nw, s.cash, s.owned, s.rungs, s.top, s.cm, s.wastes, s.rentPaid, s.rentEarned, s.waited, s.A, s.B, s.Cc,
     s.spotted, s.spotPass, s.potIn, s.potOut, s.lost, s.pend, G.S.pot, s.qRight, s.qWrong, s.qPass, s.qNet, themeOf(G.cfg).name,
-    (G.commit || {}).facilitator || "", cmOf(s.t).members || "", cmOf(s.t).what || "", cmOf(s.t).where || "", cmOf(s.t).owner || "", cmOf(s.t).when || "", cmHas(s.t) ? (G.commit || {}).review || "" : ""]);
+    (G.commit || {}).facilitator || "", cmOf(s.t).members || "", cmOf(s.t).what || "", cmOf(s.t).where || "", cmOf(s.t).owner || "", cmOf(s.t).when || "", cmHas(s.t) ? (G.commit || {}).review || "" : "", ...(() => { const B = window.PQ_RESULTS && window.PQ_RESULTS(G.cfg), r = B && B.rows.find(x => x.t === s.t); return r ? [B.belt[1], r.before, r.after == null ? "" : r.after, B.n] : ["", "", "", ""]; })()]);
   return [head, ...body].map(r => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 function showExport() {
@@ -10100,7 +10140,8 @@ const CH = (() => {
     ["face", "Face", [["skin", "Skin", "swatch"], ["head", "Head shape", "head"], ["eyes", "Eyes", "head"], ["brows", "Eyebrows", "head"], ["nose", "Nose", "head"], ["blush", "Rosy cheeks", "head"]]],
     ["hair", "Hair", [["hair", "Style", "head"], ["hairc", "Colour", "swatch"], ["facial", "Facial hair", "head"]]],
     ["clothes", "Clothes", [["top", "Top", "body"], ["topc", "Top colour", "swatch"], ["bottoms", "Bottoms", "body"], ["botc", "Bottoms colour", "swatch"], ["shoes", "Shoes", "body"], ["shoec", "Shoe colour", "swatch"], ["build", "Build", "full"]]],
-    ["extras", "Extras", [["glasses", "Glasses", "head"], ["hat", "Hat", "head"], ["hatc", "Hat colour", "swatch"]]]];
+    ["extras", "Extras", [["glasses", "Glasses", "head"], ["hat", "Hat", "head"], ["hatc", "Hat colour", "swatch"]]],
+    ["counter", "Counter", []]];  // your piece on the board: yours only, so it's not offered when making a character for another team
   const MOODS = ["happy", "smug", "neutral", "shock", "grimace", "worried"];
   let CC = null;
   function options(key) {
@@ -10121,10 +10162,14 @@ const CH = (() => {
   }
   function draw(keepScroll) {
     const el = document.getElementById("cc"); if (!el || !CC) return;
-    const tab = TABS.find(t => t[0] === CC.tab) || TABS[0], body = el.querySelector(".cc-body"), y = body ? body.scrollTop : 0;
+    const tabs = TABS.filter(t => t[0] !== "counter" || !(CC.opts && CC.opts.onSave)), tab = tabs.find(t => t[0] === CC.tab) || tabs[0], body = el.querySelector(".cc-body"), y = body ? body.scrollTop : 0;
     el.querySelector(".cc-pv").innerHTML = CH.svg(Object.assign({}, CC.look, { belt: typeof window.appBelt === "function" ? window.appBelt() : null }), { mood: MOODS[CC.mood % MOODS.length] });
-    el.querySelector(".cc-tabs").innerHTML = TABS.map(([k, l]) => `<button data-cctab="${k}" class="${k === tab[0] ? "on" : ""}" aria-pressed="${k === tab[0]}">${l}</button>`).join("");
-    el.querySelector(".cc-body").innerHTML = tab[2].map(s => sectionHtml(CC.look, s)).join("");
+    el.querySelector(".cc-tabs").innerHTML = tabs.map(([k, l]) => `<button data-cctab="${k}" class="${k === tab[0] ? "on" : ""}" aria-pressed="${k === tab[0]}">${l}</button>`).join("");
+    const hex = (C.colours[0] || { hex: "#E5484D" }).hex, opt = typeof window.MY_PIECE_OPTS === "function" ? window.MY_PIECE_OPTS() : null;
+    el.querySelector(".cc-body").innerHTML = tab[0] === "counter"
+      ? `<section class="cc-sec"><h3>Your counter</h3><p class="cc-note">The piece you move round the board. It takes your team's colour. In Career mode the Shop has chrome and gold finishes and a few extras for it.</p>
+          <div class="cc-tiles ctr">${PIECES.map((p, k) => `<button class="tile ${p[2] === CC.piece ? "on" : ""}" data-ccpiece="${p[2]}" aria-pressed="${p[2] === CC.piece}"><span class="tok c3" style="--c:${hex}">${pieceSvg(k, hex, opt)}</span><span>${e$(p[0])}</span></button>`).join("")}</div></section>`
+      : tab[2].map(s => sectionHtml(CC.look, s)).join("");
     if (keepScroll) el.querySelector(".cc-body").scrollTop = y;
   }
   // opts (optional): { title, sub, name, look, saveLabel, onSave(name, look), onCancel, after } makes a character for someone else,
@@ -10132,7 +10177,7 @@ const CH = (() => {
   window.openCreator = function (first, opts) {
     opts = opts || null;
     const other = !!(opts && opts.onSave);
-    CC = { look: Object.assign({}, CH.DEFAULT, opts && opts.look ? opts.look : ME && !other ? ME.look : Object.assign(CH.random(), { hat: "none", glasses: "none" })), tab: "face", mood: 0, first: !!first, opts };
+    CC = { look: Object.assign({}, CH.DEFAULT, opts && opts.look ? opts.look : ME && !other ? ME.look : Object.assign(CH.random(), { hat: "none", glasses: "none" })), tab: "face", mood: 0, first: !!first, opts, piece: (ME && ME.piece) || "hardhat" };
     let el = document.getElementById("cc"); if (el) el.remove();
     el = document.createElement("div"); el.id = "cc"; el.className = "cc"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Make your character");
     el.innerHTML = `<header class="cc-top"><h2>${opts && opts.title ? e$(opts.title) : first ? "Make your character" : "Your character"}${opts && opts.sub ? `<small class="cc-sub">${e$(opts.sub)}</small>` : ""}</h2>${first && !(opts && opts.onCancel) ? "" : `<button class="cc-x" data-ccact="cancel" aria-label="Close without saving">✕</button>`}</header>
@@ -10148,6 +10193,7 @@ const CH = (() => {
     const el = document.getElementById("cc"); if (!el || !el.contains(ev.target)) return;
     const b = ev.target.closest("button"); if (!b) return;
     if (b.dataset.cctab) { CC.tab = b.dataset.cctab; draw(); el.querySelector(".cc-body").scrollTop = 0; return; }
+    if (b.dataset.ccpiece) { CC.piece = b.dataset.ccpiece; draw(true); try { sfx("click"); } catch (e) {} return; }
     if (b.dataset.cc) { const k = b.dataset.cc; let v = b.dataset.v; if (k === "skin") v = +v; if (k === "blush") v = v === "true";
       CC.look[k] = v; if (k === "bottoms") CC.look.botc = null; if (k === "hat" && v !== "none" && !CC.look.hatc) CC.look.hatc = "#E5484D"; draw(true); try { sfx("click"); } catch (e) {} return; }
     const a = b.dataset.ccact;
@@ -10159,7 +10205,7 @@ const CH = (() => {
       const inp = document.getElementById("cc-name"), name = (inp.value || "").trim().replace(/\s+/g, " ").slice(0, other ? 24 : 16);
       if (!name) { inp.classList.add("bad"); inp.focus(); inp.placeholder = other ? "Give them a name first" : "Pick a username first"; return; }
       if (other) { const look = CC.look; closeCreator(); o.onSave(name, look); return; }
-      ME = { name, look: CC.look, created: (ME && ME.created) || Date.now(), v: 1 }; saveP(ME); closeCreator();
+      ME = { name, look: CC.look, piece: CC.piece || (ME && ME.piece) || "hardhat", created: (ME && ME.created) || Date.now(), v: 1 }; saveP(ME); closeCreator();
       if (o && o.after) { o.after(); return; }
       if (typeof HOME !== "undefined" && HOME.on) showHome(HOME.mode === "play" ? "menu" : HOME.mode); else cameo();
     }
@@ -10220,6 +10266,19 @@ const CH = (() => {
 
   /* ---------- patch notes: what changed in each update, biggest first ---------- */
   const PATCH = [
+    { v: "0.10", date: "11 December 2026", title: "Present a game, 3D counters, improvements you can see",
+      sum: "A new way to run the game for a room, with a presenter's window and a warm-up quiz that shows what the game taught them. The pieces are now 3D counters you pick. And every process square on the CI board shows itself getting better as you improve it.",
+      major: ["New: Present a game, on the main menu. The presenter's window opens on its own and talks you through setup, every turn and the end, in plain words, so anyone can run it cold.",
+        "New: the warm-up quiz. Pick a belt for how hard it is, then teams answer 5 questions before the game and 5 after: the same ones with the answers held back, or new ones. The before and after goes on screen, in the results and in the export.",
+        "New: a question bank. 64 questions written as real situations, a lot of them about improving things and people pushing back on change, graded White to Black Belt. Switch any off and add your own (Menu › Question bank, or paste them from Excel).",
+        "New: 3D counters. Twelve to pick from: hard hat, hi-vis, hammer, drill, cement mixer, forklift, digger, lorry, minivan, dog, cat and rabbit. They take your team's colour.",
+        "New: improvements you can see. All 15 process squares on the CI board have a little 3D scene in five stages: as it is, then one for each rung. The square shows where it's at, and improving it plays the change from one to the next."],
+      minor: ["New: your counter in Career mode. The Shop sells chrome and gold finishes, and a plinth, a glow and a sparkle, bought separately. Pick your counter in the character maker (the new Counter tab).",
+        "New: tap a process square to see all five stages of its scene.",
+        "New: a Slow speed for the computer, so you can follow every turn. Fast now pauses long enough to read what it did.",
+        "New: each computer team's card shows what it did on its last go."],
+      small: ["Change: the computer players each have their own counter: Careful Cal drives a forklift, Proper Priya's the cat.",
+        "Note: the scenes are on the CI board for now. The other boards keep their icons."] },
     { v: "0.9", date: "10 December 2026", title: "3D characters and board pieces",
       sum: "Every character in the game is now a proper 3D model: the one you make, the faces on the board and scores, the big roll, the podium and the shop. The dice, the dice tray, the money and the board squares have been rendered in 3D too.",
       major: ["New: 3D characters. Every head shape, hairstyle, facial hair, glasses, hat, top, bottoms, shoes and build in the character maker has been modelled and rendered, with real lighting and shadows. Your colour choices still work on all of it.",
@@ -10459,7 +10518,7 @@ const CH = (() => {
     ps.forEach(x => { x.roll = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; x.tot = x.roll[0] + x.roll[1]; x.tb = Math.random(); });
     const order = ps.slice().sort((a, b) => b.tot - a.tot || b.tb - a.tb), cpu = [], styles = {}; let meT = 1;
     order.forEach((x, i) => { if (x.style) { cpu.push(i + 1); styles[i + 1] = x.style; } else meT = i + 1; });
-    return { meT, names: order.map(x => x.name), colours: order.map(x => x.col), pieces: order.map(x => x.col), cpu, styles, rolls: order.map(x => ({ name: x.name, me: x.me, roll: x.roll, tot: x.tot, tie: order.filter(q => q.tot === x.tot).length > 1 })) };
+    return { meT, names: order.map(x => x.name), colours: order.map(x => x.col), pieces: order.map(x => seatPiece(x)), cpu, styles, rolls: order.map(x => ({ name: x.name, me: x.me, roll: x.roll, tot: x.tot, tie: order.filter(q => q.tot === x.tot).length > 1 })) };
   }
   function play(id) {
     const m = byId(id); if (!m || !unlocked(m)) return;
@@ -10593,6 +10652,10 @@ const CH = (() => {
 <script src="skin/art.js"></script>
 <script src="skin/3d/layers.js"></script>
 <script src="skin/ch3d.js"></script>
+<script src="skin/3d/ctr/counters.js"></script>
+<script src="skin/ctr3d.js"></script>
+<script src="skin/scenes.js"></script>
+<script src="skin/present.js"></script>
 <script src="skin/skin.js"></script>
 </body>
 </html>

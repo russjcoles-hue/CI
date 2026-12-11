@@ -12,7 +12,11 @@ Renders and caches go in `tools/ci3d/work` (or `$CI3D_WORK`), which isn't kept i
     python post.py                                               # raw renders -> layers (tint layers keep shade and shine)
     python ship.py                                               # layers -> skin/3d/*.webp and skin/3d/layers.js
     python props.py dice notes tile tray && python ship_props.py # board pieces -> skin/3d/props
+    python counters.py && python ctr_post.py                    # the 12 counters -> skin/3d/ctr and counters.js
+    python scenes.py && python ship_scenes.py                    # the improvement scenes -> skin/3d/scenes
 
 - `models.py` has every head, hairstyle, top, bottom, shoe, hat and pair of glasses.
+- `counters.py` has the counters (signed distance shapes, like the characters); `scenes.py` builds each square's scene from
+  bevelled blocks, one function per square, with a stage number for how far up the ladder it is.
 - `build.py` skips anything already rendered; delete its files in `work/raw` (or set `FORCE=1`) to redo it.
 - Tint layers store shading in red and shine in green, so the game can recolour them to any skin, hair or clothes colour.

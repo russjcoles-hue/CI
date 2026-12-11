@@ -632,9 +632,16 @@
     { id: "grad", name: "Graduation day", price: 350, blurb: "Mortarboard and gown. You passed the Green Belt. Probably.", look: { hat: "grad", hatc: "#FFD23F", top: "hoodie", topc: "#1E1E24", bottoms: "chinos", botc: "#1E1E24", shoes: "smart" } },
     { id: "tophat", name: "Boardroom boss", price: 450, blurb: "Top hat and tie. Signs off the business case.", look: { hat: "tophat", hatc: "#E5484D", top: "shirt", topc: "#FFFFFF", tiec: "#1F3A93", bottoms: "chinos", botc: "#1E1E24", shoes: "smart" } },
     { id: "crown", name: "Royal visit", price: 600, blurb: "The crown. For a ribbon-cutting on the new canteen.", look: { hat: "crown", top: "shirt", topc: "#FFFFFF", tiec: "#9B51E0", bottoms: "chinos", botc: "#1F3A93", shoes: "smart" } }];
+  /* your counter: finishes change what it's made of, add-ons go with any finish. Each is bought once */
+  const CTR_SHOP = [
+    { id: "fin-chrome", kind: "finish", v: "chrome", name: "Chrome", price: 300, blurb: "Polished like a new tool chest." },
+    { id: "fin-gold", kind: "finish", v: "gold", name: "Gold", price: 800, blurb: "Solid gold. Well, gold-coloured." },
+    { id: "add-plinth", kind: "add", v: "plinth", name: "Plinth", price: 250, blurb: "A marble stand with a gold trim. Your colour on top." },
+    { id: "add-glow", kind: "add", v: "glow", name: "Glow", price: 200, blurb: "A soft glow in your team colour." },
+    { id: "add-sparkle", kind: "add", v: "sparkle", name: "Sparkle", price: 400, blurb: "Little glints that come and go." }];
   const PROFILE = "ci-app-profile-v1", CAREER = "ci-app-career-v1";
   const career = () => typeof appCareer === "function" ? appCareer() : null;
-  const shopState = () => { const K = career(); if (!K) return null; if (!K.shop) K.shop = { own: [], wear: null, prev: null }; return K.shop; };
+  const shopState = () => { const K = career(); if (!K) return null; if (!K.shop) K.shop = { own: [], wear: null, prev: null }; if (!K.shop.ctr) K.shop.ctr = { finish: "plastic" }; return K.shop; };
   const saveAll = () => { try { const K = career(), me = typeof appMe === "function" && appMe(); if (K) localStorage.setItem(CAREER, JSON.stringify(K)); if (me) localStorage.setItem(PROFILE, JSON.stringify(me)); } catch (e) {} };
   function takeOff() {
     const S = shopState(), me = appMe(); if (!S || !me || !S.wear) return;
@@ -659,9 +666,23 @@
     let el = document.getElementById("sk-shop"); if (el) el.remove();
     el = document.createElement("div"); el.id = "sk-shop"; el.className = "sk-shop"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Shop");
     const belt = typeof appBelt === "function" ? appBelt() : null;
+    let tab = "outfits";
+    const ctrTab = flash => {
+      const c = S.ctr, hex = (C.colours[0] || { hex: "#E5484D" }).hex, k0 = typeof window.MY_PIECE === "function" ? window.MY_PIECE() : 0, opt = window.MY_PIECE_OPTS ? window.MY_PIECE_OPTS() : {};
+      const row = it => { const own = S.own.includes(it.id), on = it.kind === "finish" ? c.finish === it.v : !!c[it.v], short = it.price - K.coins, o = it.kind === "finish" ? Object.assign({}, opt, { finish: it.v }) : Object.assign({}, opt, { [it.v]: true });
+        return `<div class="sk-item ${on ? "on" : ""} ${flash === it.id ? "flash" : ""}"><div class="sk-item-pv sk-ctr-pv"><span class="tok c3" style="--c:${hex}">${pieceSvg(k0, hex, o)}</span>${on ? `<span class="sk-wearing">${it.kind === "finish" ? "In use" : "On"}</span>` : ""}</div>
+          <b>${e$(it.name)}</b><small>${e$(it.blurb)}</small>
+          ${own ? `<button class="cc-btn ${on ? "ghost" : ""}" data-shop="cuse" data-id="${it.id}">${it.kind === "finish" ? (on ? "Back to plain" : "Use it") : (on ? "Take it off" : "Put it on")}</button>`
+            : `<button class="cc-btn ${short > 0 ? "ghost" : ""}" data-shop="cbuy" data-id="${it.id}" ${short > 0 ? "disabled" : ""}>🪙 ${it.price}${short > 0 ? ` · need ${short} more` : " · Buy"}</button>`}</div>`; };
+      return `<div class="sk-ctr-me"><span class="tok c3" style="--c:${hex}">${pieceSvg(k0, hex, opt)}</span><div><b>Your counter</b><small>Pick the piece, then dress it up. Only yours gets the finish and extras: everyone else stays plain.</small>
+          <div class="sk-ctr-pick">${PIECES.map((p, k) => `<button class="${k === k0 ? "on" : ""}" data-shop="cpiece" data-id="${p[2]}" title="${e$(p[0])}" aria-pressed="${k === k0}"><span class="tok c3" style="--c:${hex}">${pieceSvg(k, hex)}</span></button>`).join("")}</div></div></div>
+        <h3 class="sk-shop-h">Finishes</h3><div class="sk-shop-grid">${CTR_SHOP.filter(x => x.kind === "finish").map(row).join("")}</div>
+        <h3 class="sk-shop-h">Extras</h3><div class="sk-shop-grid">${CTR_SHOP.filter(x => x.kind === "add").map(row).join("")}</div>`;
+    };
     const draw = (flash) => {
       el.innerHTML = `<header class="sk-shop-top"><h2>🛍️ Shop</h2><span class="sk-coins">🪙 ${Number(K.coins).toLocaleString("en-GB")}</span><button class="cc-x" data-shop="close" aria-label="Close">✕</button></header>
-        <p class="sk-shop-lead">Outfits for your character. Earn coins with stars in Career missions and belt exams. Buy once, wear any time.</p>
+        <nav class="sk-shop-tabs"><button data-shop="tab" data-id="outfits" class="${tab === "outfits" ? "on" : ""}">👕 Outfits</button><button data-shop="tab" data-id="counter" class="${tab === "counter" ? "on" : ""}">♟️ Your counter</button></nav>
+        ${tab === "counter" ? ctrTab(flash) : `<p class="sk-shop-lead">Outfits for your character. Earn coins with stars in Career missions and belt exams. Buy once, wear any time.</p>
         <div class="sk-shop-grid">${SHOP.map(it => {
           const own = S.own.includes(it.id), on = S.wear === it.id, short = it.price - K.coins;
           const look = Object.assign({}, me.look, it.look, { belt });
@@ -669,7 +690,7 @@
             <b>${e$(it.name)}</b><small>${e$(it.blurb)}</small>
             ${own ? `<button class="cc-btn ${on ? "ghost" : ""}" data-shop="${on ? "off" : "wear"}" data-id="${it.id}">${on ? "Take it off" : "Wear it"}</button>`
               : `<button class="cc-btn ${short > 0 ? "ghost" : ""}" data-shop="buy" data-id="${it.id}" ${short > 0 ? "disabled" : ""}>🪙 ${it.price}${short > 0 ? ` · need ${short} more` : " · Buy"}</button>`}</div>`;
-        }).join("")}</div>`;
+        }).join("")}</div>`}`;
     };
     draw();
     document.body.appendChild(el);
@@ -679,6 +700,12 @@
       const b = ev.target.closest("[data-shop]"); if (!b) return;
       const a = b.dataset.shop, id = b.dataset.id, it = SHOP.find(x => x.id === id);
       if (a === "close") return close();
+      if (a === "tab") { tab = id; draw(); return; }
+      const ci = CTR_SHOP.find(x => x.id === id), c = S.ctr;
+      const apply = x => { if (x.kind === "finish") c.finish = c.finish === x.v ? "plastic" : x.v; else c[x.v] = !c[x.v]; };
+      if (a === "cpiece") { me.piece = id; snd("click"); saveAll(); refreshMe(); draw(); return; }
+      if (a === "cbuy" && ci && K.coins >= ci.price && !S.own.includes(id)) { K.coins -= ci.price; S.own.push(id); if (ci.kind === "finish") c.finish = ci.v; else c[ci.v] = true; snd("jackpot"); buzz([20, 40, 30]); saveAll(); refreshMe(); draw(id); return; }
+      if (a === "cuse" && ci && S.own.includes(id)) { apply(ci); snd("tada"); buzz(15); saveAll(); refreshMe(); draw(id); return; }
       if (a === "buy" && it && K.coins >= it.price && !S.own.includes(id)) { K.coins -= it.price; S.own.push(id); wear(id); snd("jackpot"); buzz([20, 40, 30]); saveAll(); refreshMe(); draw(id); return; }
       if (a === "wear" && it) { wear(id); snd("tada"); buzz(15); saveAll(); refreshMe(); draw(id); return; }
       if (a === "off") { takeOff(); snd("tick"); saveAll(); refreshMe(); draw(); }

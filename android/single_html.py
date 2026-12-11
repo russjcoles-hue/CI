@@ -31,7 +31,7 @@ def inline_css(css, base):
 def embed_3d(d):
     """The 3D character layers and board pieces, as data URIs, so the drawing code needn't fetch them."""
     data = {}
-    for sub in ("", "props"):
+    for sub in ("", "props", "ctr", "scenes"):
         folder = os.path.join(d, sub)
         if not os.path.isdir(folder):
             continue
