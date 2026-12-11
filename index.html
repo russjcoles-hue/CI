@@ -6687,12 +6687,7 @@ async function recCsv() {
 
 /* ---------- presenter view: a second window for the laptop, while the projector shows the game */
 const PV = { win: null, k: null, stopAt: 0, tick: null };
-function openPresenter(keep) {  // keep: opened from Present a game, so leave the setup where it is
-  if (PV.win && !PV.win.closed) { PV.win.focus(); if (keep) pvRender(); return; }
-  const w = window.open("", "ci-presenter", "width=1000,height=760");
-  if (!w) return openOv(sheetHead("Presenter view", "Blocked") + `<div class="sheet-body"><p style="margin:0">The browser blocked the second window. Allow pop-ups for this file (the icon at the right of the address bar), then try again.</p></div>`, true);
-  PV.win = w; w.document.open();
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Presenter view</title><style>
+const PV_CSS = `
     :root{color-scheme:dark} body{margin:0;font:16px/1.45 system-ui,Segoe UI,Arial,sans-serif;background:#0F1530;color:#EEF1FA;display:flex;flex-direction:column;height:100vh}
     header{display:flex;gap:18px;align-items:center;padding:12px 18px;background:#141B3A;border-bottom:1px solid #2A3570} header .t{font-weight:800;font-size:18px;flex:1} .clk{font:800 22px/1 ui-monospace,Consolas,monospace;padding:6px 10px;border-radius:8px;background:#1D2650}
     .clk small{display:block;font:600 10px/1.2 system-ui;letter-spacing:.08em;color:#9AA3BF;text-transform:uppercase} main{flex:1;overflow:auto;padding:16px 20px;display:grid;grid-template-columns:2fr 1fr;gap:18px}
@@ -6701,14 +6696,56 @@ function openPresenter(keep) {  // keep: opened from Present a game, so leave th
     .right{border-color:#2BB673} .notes{background:#232C57;white-space:pre-wrap} .next{opacity:.9} footer{display:flex;gap:10px;padding:12px 18px;background:#141B3A;border-top:1px solid #2A3570}
     button{font:800 18px system-ui;padding:14px 22px;border-radius:12px;border:1px solid #3A4680;background:#1D2650;color:#EEF1FA;cursor:pointer} button.go{background:#B4F03C;color:#141B3A;border:0;flex:1} button:disabled{opacity:.4}
     .ppl{font-size:14px;color:#C9CFE3} .dim{color:#9AA3BF} .clk.eta span{font-size:18px} .clk.eta.warn{background:#5A2A2A} .box ul{margin:0;padding-left:18px} .box .ok{color:#5BE39A;font-weight:800} .box b.amt{display:inline;font-size:inherit;letter-spacing:0;text-transform:none;color:#FFD23F;margin:0}
-    h1 .tok{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--c);vertical-align:-4px} h1 .tok svg{width:72%;height:72%}</style></head><body><header><div class="t" id="pv-title">Presenter view</div><div class="clk"><small id="pv-stop-l">This stop</small><span id="pv-stop">0:00</span></div><div class="clk eta"><small>Finishing</small><span id="pv-eta">–</span></div><div class="clk"><small>Session</small><span id="pv-sess">0:00</span></div><div class="clk"><small>Time</small><span id="pv-now"></span></div></header>
+    h1 .tok{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--c);vertical-align:-4px} h1 .tok svg{width:72%;height:72%}`;
+const PV_BODY = `<header><div class="t" id="pv-title">Presenter view</div><div class="clk"><small id="pv-stop-l">This stop</small><span id="pv-stop">0:00</span></div><div class="clk eta"><small>Finishing</small><span id="pv-eta">–</span></div><div class="clk"><small>Session</small><span id="pv-sess">0:00</span></div><div class="clk"><small>Time</small><span id="pv-now"></span></div></header>
     <main><section id="pv-cur"></section><aside id="pv-side"></aside></main>
-    <footer id="pv-foot"></footer></body></html>`);
+    <footer id="pv-foot"></footer>`;
+const PV_HELP = `<p style="margin:0">The browser stopped the presenter's window opening. That's its pop-up blocker, and it's easy to switch off for this game:</p>
+  <ol style="margin:.5em 0 0;padding-left:1.3em"><li>Look at the right-hand end of the address bar for the blocked pop-up icon (a little window with a red cross).</li><li>Click it, pick <b>Always allow pop-ups</b>, then <b>Done</b>.</li><li>Press <b>Try again</b>.</li></ol>
+  <p style="margin:.6em 0 0">If your laptop won't let you change it, or you've only got one screen, put the notes down the side of this screen instead. They fold away when you don't want the room to see them.</p>`;
+function openPresenter(keep) {  // keep: opened from Present a game (or its setup), so leave the setup where it is
+  if (PV.win && !PV.win.closed) { PV.win.focus(); if (keep) pvRender(); return PV.win; }
+  let w = null;
+  try { w = window.open("", "ci-presenter", "width=1000,height=760") || window.open("", "ci-presenter"); } catch (e) { w = null; }  // a window, or failing that a tab (drag it out onto the laptop screen)
+  if (!w) {  // blocked: say so and offer a way round it, never just carry on without it
+    PV.blocked = true;
+    if (!keep) openOv(sheetHead("Presenter view", "Pop-ups are blocked") + `<div class="sheet-body">${PV_HELP}</div><div class="sheet-foot"><button class="btn" data-act="pv-inline">📝 Notes on this screen</button><button class="primary" data-act="pv-open" data-focus>Try again</button></div>`, true);
+    return null;
+  }
+  PV.blocked = false;
+  PV.win = w; w.document.open();
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Presenter view</title><style>${PV_CSS}</style></head><body>${PV_BODY}</body></html>`);
   w.document.close();
   w.document.addEventListener("click", e => { const b = e.target.closest("[data-pv]"); if (b) pvAct(b.dataset.pv); });
   w.document.addEventListener("keydown", e => { const k = e.key.toLowerCase(); if (k === " " || k === "arrowright" || k === "pagedown") { e.preventDefault(); pvAct("next"); } else if (k === "arrowleft" || k === "pageup") { e.preventDefault(); pvAct("back"); } });
   if (!PV.tick) PV.tick = setInterval(pvTick, 1000);
-  document.body.classList.add("presenting"); pvRender(); if (keep) return; closeOv(); setTimeout(() => { if (G.cfg) renderAll(); }, 60);
+  document.body.classList.add("presenting"); pvRender(); if (keep) return w; closeOv(); setTimeout(() => { if (G.cfg) renderAll(); }, 60);
+  return w;
+}
+/* no second window (blocked, a locked-down laptop, one screen): the same notes in a panel down the right of this screen.
+   It folds to a tab, so the room only sees them when you want. PV.win stands in for the window, so the rest works as it is */
+function openPresenterInline(open = true) {
+  if (PV.win && !PV.win.closed) { if (PV.win.inline) PV.win.focus(); return PV.win; }
+  let el = document.getElementById("pvd");
+  if (!el) {
+    el = document.createElement("aside"); el.id = "pvd"; el.setAttribute("aria-label", "Presenter's notes");
+    el.innerHTML = `<style>${PV_CSS.replace(/(^|\})\s*([^{}@]+)\{/g, (m, a, sel) => a + sel.split(",").map(x => { x = x.trim(); return x === ":root" ? "#pvd" : x === "body" ? "#pvd .pvd-in" : "#pvd " + x; }).join(",") + "{")}</style>
+      <button class="pvd-tab" data-pvd="toggle" aria-expanded="true" title="Show or hide your notes">📝<span>Notes</span></button>
+      <div class="pvd-in">${PV_BODY}<div class="pvd-bar"><span>Only you should see this: fold it away when the room's looking.</span><button data-pvd="toggle">Fold away</button><button data-pvd="close" title="Close the notes">✕</button></div></div>`;
+    document.body.appendChild(el);
+    el.addEventListener("click", e => {
+      const t = e.target.closest("[data-pvd]"); if (t) { e.stopPropagation(); if (t.dataset.pvd === "close") PV.win.close(); else PV.win.toggle(); return; }
+      const b = e.target.closest("[data-pv]"); if (b) { e.stopPropagation(); pvAct(b.dataset.pv); }
+    }, true);
+  }
+  const set = on => { el.classList.toggle("min", !on); document.body.classList.toggle("pvd-open", on); el.querySelectorAll("[data-pvd=toggle]").forEach(b => b.setAttribute("aria-expanded", on)); };
+  PV.win = { inline: true, closed: false, document, focus() { set(true); }, toggle() { set(el.classList.contains("min")); },
+    close() { this.closed = true; el.remove(); document.body.classList.remove("pvd-open", "pv-inline"); } };
+  PV.blocked = false; set(open);
+  document.body.classList.add("presenting", "pv-inline");
+  if (!PV.tick) PV.tick = setInterval(pvTick, 1000);
+  pvRender();
+  return PV.win;
 }
 function pvAct(a) {
   if (window.presPvAct && window.presPvAct(a)) { setTimeout(pvRender, 50); return; }
@@ -6772,7 +6809,8 @@ const PANEL_ACTS = {
   "pp-edit": () => showPeople(), "pp-save": () => savePeople(),
   "reg-open": () => showRegister(), "reg-csv": () => regSave(), "reg-print": () => regPrint(), "reg-certs": () => regCerts(),
   "rec-open": () => showRecords(), "rec-csv": () => recCsv(), "rec-clear": (v, b) => { if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Sure? Click again"; return; } try { localStorage.removeItem(LOG_KEY); } catch (e) {} showRecords("Cleared."); },
-  "pv-open": () => openPresenter(),
+  "pv-open": () => { const set = !!document.getElementById("su-rows"); if (set && typeof readSetup === "function") readSetup(); const w = openPresenter(set); if (set) drawSetup(); else if (w) closeOv(); },
+  "pv-inline": () => { const set = !!document.getElementById("su-rows"); if (set && typeof readSetup === "function") readSetup(); openPresenterInline(true); if (set) drawSetup(); else closeOv(); },
   "hand-print": v => printHandout(v), "pocket-print": v => printPocket(v), "hand-menu": () => showHandoutMenu()
 };
 document.addEventListener("input", e => { const el = e.target; if (!el || !el.dataset) return;
@@ -9261,9 +9299,9 @@ function showSetup(first, keep) {
   if (saved && saved.cfg && saved.cfg.mode === "story" && saved.story && (saved.story.k >= 0 || saved.story.done)) savedLine = `Induction · ${saved.story.done ? "finished" : `stop ${saved.story.k + 1} of ${storyPlan(indOf(saved.cfg)).n}`}`;
   else if (saved && (saved.decisions || []).length) { const sc = Object.assign(defaultCfg(), saved.cfg), S0 = E.replay(sc, saved.decisions); savedLine = `Round ${Math.min(E.peek(S0, sc).rnd, sc.rounds)} of ${sc.rounds} · ${plural(saved.decisions.filter(d => !d.qr && !d.lr).length, "turn")} played`; }
   if (typeof HOME !== "undefined" && HOME.on) HM_TOP = "setup";
-  openOv(sheetHead("New game", "Set up the table", canClose) + `<div class="sheet-body"><div class="setup-grid">
+  openOv(sheetHead("New game", "Set up the table", canClose) + `<div class="sheet-body"><div id="su-pres"></div><div class="setup-grid">
     <section id="su-left"><h3>Teams</h3><div class="seg">${[2, 3, 4].map(n => `<button data-su="teams" data-v="${n}">${n} teams</button>`).join("")}</div>
-      <div class="seg su-cpu"><button data-su="cpu" data-v="0">All people</button><button data-su="cpu" data-v="1">🤖 Team 1 vs the computer</button></div><div class="su-rows" id="su-rows"></div><div id="su-pres"></div>
+      <div class="seg su-cpu"><button data-su="cpu" data-v="0">All people</button><button data-su="cpu" data-v="1">🤖 Team 1 vs the computer</button></div><div class="su-rows" id="su-rows"></div>
       <div class="field su-chars" style="margin-top:1em"><span class="lab">Characters</span><div class="seg"><button data-su="chars" data-v="0">Off</button><button data-su="chars" data-v="1">🧑‍🎨 Everyone makes their own</button></div>
         <small class="note" id="su-chars-note"></small></div></section>
     <section style="display:grid;gap:1em;align-content:start">
@@ -9342,7 +9380,11 @@ function drawSetup() {
     h += `<div class="su-row"><button class="tok su-piece ${window.PIECE3D ? "c3" : ""}" style="--c:${C.colours[SU.colours[t - 1]].hex}" data-su="piece" data-t="${t}" title="${PIECES[pieceIdx(SU.pieces[t - 1])][0]}: tap to change" aria-label="Team ${t} piece: ${PIECES[pieceIdx(SU.pieces[t - 1])][0]}. Tap to change" aria-expanded="${SU.pickT === t}">${pieceSvg(SU.pieces[t - 1], C.colours[SU.colours[t - 1]].hex)}</button><input type="text" id="su-name-${t}" maxlength="28" value="${esc(SU.names[t - 1])}" aria-label="Team ${t} name">
       <div class="sw">${C.colours.map((c, k) => `<button class="swb ${SU.colours[t - 1] === k ? "on" : ""}" style="--c:${c.hex}" data-su="col" data-t="${t}" data-v="${k}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div></div>`;
   }
-  { const pb = $("#su-pres"); if (pb) pb.innerHTML = window.PRES && window.PRES.on ? `<div class="callout su-presnote">🖥️ <b>You're presenting.</b> Your notes are in the other window. Name the teams, pick the rounds, then Start: the warm-up quiz comes first. <button class="chip" data-act="qb-open">📚 Question bank</button></div>` : ""; }
+  { const pb = $("#su-pres"), open = PV.win && !PV.win.closed;
+    if (pb) pb.innerHTML = !(window.PRES && window.PRES.on) ? ""
+      : PV.blocked && !open ? `<div class="callout su-presnote warn"><span class="su-prestext">⚠️ <b>Your browser blocked the presenter's window.</b> Click the blocked pop-up icon at the right-hand end of the address bar, pick <i>Always allow pop-ups</i>, then Try again. Or keep your notes on this screen instead.</span>
+          <span class="su-presbtns"><button class="chip" data-act="pv-inline">📝 Notes on this screen</button><button class="chip on" data-act="pv-open">Try again</button></span></div>`
+      : `<div class="callout su-presnote">🖥️ <b>You're presenting.</b> ${PV.win && PV.win.inline ? "Your notes are down the right: fold them away when the room's looking." : "Your notes are in the other window."} Name the teams, pick the rounds, then Start: the warm-up quiz comes first. <button class="chip" data-act="qb-open">📚 Question bank</button></div>`; }
   $("#su-rows").innerHTML = h + `<div class="note su-pnote">Tap a team's piece to pick another: ${PIECES.map(p => p[0].toLowerCase()).join(", ")}.</div>`;
   if (SU.pickT && SU.pickT <= SU.teams) {  // the picker, under the team that's choosing
     const t = SU.pickT, used = SU.pieces.slice(0, SU.teams), hex = C.colours[SU.colours[t - 1]].hex, row = $("#su-rows").querySelectorAll(".su-row")[t - 1];
@@ -10276,7 +10318,8 @@ const CH = (() => {
       minor: ["New: your counter in Career mode. The Shop sells chrome and gold finishes, and a plinth, a glow and a sparkle, bought separately. Pick your counter in the character maker (the new Counter tab).",
         "New: tap a process square to see all five stages of its scene.",
         "New: a Slow speed for the computer, so you can follow every turn. Fast now pauses long enough to read what it did.",
-        "New: each computer team's card shows what it did on its last go."],
+        "New: each computer team's card shows what it did on its last go.",
+        "Fix: if the browser blocks the presenter's window, the game now says so, with how to allow it, a Try again button, and the option to keep your notes in a panel down the side of the same screen. The panel folds away, and in the quiz it keeps the answer hidden until you show it."],
       small: ["Change: the computer players each have their own counter: Careful Cal drives a forklift, Proper Priya's the cat.",
         "Note: the scenes are on the CI board for now. The other boards keep their icons."] },
     { v: "0.9", date: "10 December 2026", title: "3D characters and board pieces",

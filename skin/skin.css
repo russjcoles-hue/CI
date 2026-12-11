@@ -585,3 +585,26 @@ svg.ctr .ctr-spk path { animation: ctrSpk 2.2s ease-in-out infinite; opacity: 0;
 .sk-ctr-pick { display: flex; flex-wrap: wrap; gap: 4px; }
 .sk-ctr-pick button { width: 52px; height: 52px; padding: 2px; border-radius: 12px; border: 2px solid transparent; background: rgba(255, 255, 255, .05); cursor: pointer; }
 .sk-ctr-pick button.on { border-color: var(--lime, #B4F03C); background: rgba(180, 240, 60, .14); } .sk-ctr-pick .tok { display: block; width: 100%; height: 100%; }
+
+/* ---------- the presenter's notes on this screen (when the second window's blocked, or there's only one screen) ---------- */
+body { --pvd-w: min(440px, 36vw); }
+#pvd { position: fixed; top: 0; right: 0; bottom: 0; width: var(--pvd-w); z-index: 75; box-shadow: -12px 0 40px rgba(0, 0, 0, .45); transition: transform .3s ease; }
+#pvd.min { transform: translateX(100%); box-shadow: none; }
+#pvd .pvd-in { height: 100%; }
+#pvd main { grid-template-columns: 1fr !important; padding: 12px 14px !important; }
+#pvd header { flex-wrap: wrap; gap: 8px !important; padding: 10px 14px !important; } #pvd header .t { flex-basis: 100%; font-size: 16px !important; }
+#pvd .clk { font-size: 16px !important; padding: 4px 8px !important; } #pvd h1 { font-size: 22px !important; }
+#pvd footer { flex-wrap: wrap; } #pvd footer button { font-size: 15px !important; padding: 10px 14px !important; }
+#pvd .pvd-bar { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: #0B1026; border-top: 1px solid #2A3570; font-size: 12px; color: #9AA3BF; }
+#pvd .pvd-bar span { flex: 1; } #pvd .pvd-bar button { font-size: 13px !important; padding: 7px 11px !important; }
+#pvd .pvd-tab { position: absolute; left: -46px; top: 40%; width: 46px; padding: 12px 0 !important; border-radius: 12px 0 0 12px !important; border: 0 !important; background: #B4F03C !important; color: #141B3A !important; font-size: 20px !important; display: flex; flex-direction: column; align-items: center; gap: 4px; box-shadow: -4px 4px 16px rgba(0, 0, 0, .35); }
+#pvd .pvd-tab span { font-size: 11px; writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: .06em; }
+#pvd .pv-team { display: flex; align-items: center; gap: 8px; margin: 6px 0; } #pvd .pv-abcd { margin-left: auto; display: flex; gap: 4px; }
+#pvd .pv-abcd button { font-size: 14px !important; padding: 6px 10px !important; border-radius: 8px !important; } #pvd .pv-abcd button.on { background: #B4F03C; color: #141B3A; border-color: #B4F03C; }
+body.pvd-open #app { padding-right: calc(var(--pvd-w) + 12px); }
+body.pvd-open #pq, body.pvd-open .fx, body.pvd-open #ov { right: var(--pvd-w); }
+.su-presnote.warn { border-color: #FFB23F; background: rgba(255, 178, 63, .12); }
+.su-presbtns { display: flex; gap: .4em; margin-left: auto; } .su-presbtns .chip.on { background: var(--lime, #B4F03C); color: #141B3A; }
+@media (max-width: 700px) { body { --pvd-w: 100vw; } body.pvd-open #app { padding-right: 16px; } body.pvd-open #pq, body.pvd-open .fx, body.pvd-open #ov { right: 0; } }
+@media (prefers-reduced-motion: reduce) { #pvd { transition: none; } }
+.su-prestext { flex: 1 1 100%; line-height: 1.45; } .su-prestext b { display: inline; }
