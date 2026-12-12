@@ -688,3 +688,18 @@ body.pvd-open #pq, body.pvd-open .fx, body.pvd-open #ov { right: var(--pvd-w); }
 #home .hm3-p { animation: hm3bob 4.2s ease-in-out infinite; animation-delay: calc(var(--k) * -1.4s); transform-box: fill-box; transform-origin: 50% 100%; }
 @keyframes hm3bob { 50% { transform: translateY(-4px) scaleY(1.008); } }
 @media (prefers-reduced-motion: reduce) { #home .hm3-p { animation: none; } }
+
+/* ---------- the main menu rooms: what's going on in them ---------- */
+#home .m3-walk { transform-box: fill-box; transform-origin: 50% 100%; }
+#home .m3-walk.walking { animation: m3walk .42s ease-in-out infinite; }
+@keyframes m3walk { 25% { transform: translateY(-8px) rotate(-2deg); } 50% { transform: translateY(0) rotate(0deg); } 75% { transform: translateY(-8px) rotate(2deg); } }
+#home .m3-steam path { fill: none; stroke: rgba(255, 255, 255, .8); stroke-width: 3; stroke-linecap: round; opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; animation: m3steam 2.4s ease-out infinite; }
+@keyframes m3steam { 0% { opacity: 0; transform: translateY(8px) scaleY(.6); } 30% { opacity: .8; } 100% { opacity: 0; transform: translateY(-16px) scaleY(1.1); } }
+#home .m3-beacon { animation: m3beacon .8s steps(1) infinite; }
+#home .m3-halo { animation-name: m3halo; }
+@keyframes m3beacon { 50% { opacity: .1; } }
+@keyframes m3halo { 0% { opacity: .45; } 50% { opacity: 0; } }
+#home .m3-idle { animation: m3idle .28s linear infinite; }
+@keyframes m3idle { 50% { transform: translateY(1px); } }
+#home .m3-bub { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #home .m3-walk.walking, #home .m3-steam path, #home .m3-beacon, #home .m3-idle { animation: none; } }
