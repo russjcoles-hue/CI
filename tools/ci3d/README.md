@@ -21,6 +21,8 @@ Renders and caches go in `tools/ci3d/work` (or `$CI3D_WORK`), which isn't kept i
 - `counters.py` has the counters (signed distance shapes, like the characters); `scenes.py` builds each square's scene from
   bevelled blocks, one function per square, with a stage number for how far up the ladder it is.
 - `hs_scenes.py` and `sl_scenes.py` do the same for the HSEQ and Senior Leadership boards, reusing `scenes.py`'s blocks;
+  `sl_kit.py` is the office kit (furniture and wall boards with real structure), `hs_dress.py` the site and room kit
+  that fills each HSEQ scene out round its story;
   `menu_rooms.py` renders the main menu's rooms with a perspective camera.
 - `build.py` skips anything already rendered; delete its files in `work/raw` (or set `FORCE=1`) to redo it.
 - Tint layers store shading in red and shine in green, so the game can recolour them to any skin, hair or clothes colour.

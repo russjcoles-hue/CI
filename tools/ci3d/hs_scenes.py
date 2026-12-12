@@ -832,6 +832,8 @@ SCENES = {"signin": signing_in, "induction": site_induction, "cards": competency
 def render(sid, s, w, h, out):
     K.studio(w, h); K.MATS.clear()
     SCENES[sid](s)
+    import hs_dress
+    hs_dress.DRESS.get(sid, lambda s: None)(s)                        # the site and room kit round the story
     bpy.context.scene.render.filepath = f"{out}/hs_{sid}_{s}.png"
     bpy.ops.render.render(write_still=True)
 
