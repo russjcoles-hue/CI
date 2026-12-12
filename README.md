@@ -26,7 +26,7 @@ The signing key in `android/` is fixed so each build installs over the last one.
 
 ## 3D art
 
-The characters, counters, dice, tray, money, board squares and the improvement scenes on the CI board's process squares are rendered 3D art, in `skin/3d`.
+The characters, counters, dice, tray, money, board squares, the improvement scenes on every board's process squares and the main menu's rooms are rendered 3D art, in `skin/3d`.
 They're modelled in code and rendered in Blender by the scripts in `tools/ci3d`, which has its own README.
 `skin/ch3d.js` stacks and colours the character layers, so every option in the character maker works with any colours.
 

@@ -512,14 +512,17 @@
     });
     G.S.st.forEach(v => { const o = Math.floor(v / 10); if (o) sq[o]++; });
     const best = arr => { const m = Math.max(...arr.slice(1)); if (m <= 0) return null; return { who: arr.map((v, t) => t && v === m ? t : 0).filter(Boolean), v: m }; };
+    const scv = [0]; for (let t = 1; t <= n; t++) scv.push(G.S.sc && G.S.sc[t] && E.scVal ? E.scVal(G.S.sc[t]) : 0);
     const list = [
+      ...(G.S.sc ? [["📊", "Best balanced", scv, v => `Trust, delivery and risk worth ${signed(v)} at the end`]] : []),
       ["🎯", "Root cause hunter", fixed, v => `Got ${money(v)} back from the pot by fixing the cause`],
       ["💡", "Kaizen champion", imp, v => `${v} improvement${v > 1 ? "s" : ""} made`],
       ["🏛️", "Landlord of the year", rent, v => `${money(v)} collected from other teams`],
       ["🗑️", "Waste magnet", pot, v => `${money(v)} paid into the pot`],
       ["🎲", "Lucky dice", dbl, v => `${v} double${v > 1 ? "s" : ""} rolled`],
       ["🏗️", "Property tycoon", sq, v => `${v} square${v > 1 ? "s" : ""} owned`]];
-    return list.map(([ic, name, arr, say]) => { const b = best(arr); return b && b.who.length < n ? { ic, name, who: b.who, line: say(b.v) } : null; }).filter(Boolean).slice(0, 3);
+    const t$ = x => typeof T === "function" ? T(x) : x;  // in the board's own words
+    return list.map(([ic, name, arr, say]) => { const b = best(arr); return b && b.who.length < n ? { ic, name: t$(name), who: b.who, line: t$(say(b.v)) } : null; }).filter(Boolean).slice(0, 3);
   }
   function podium(then) {
     const n = G.cfg.teams, dr = typeof decRank === "function" && decRank() && typeof decidePts === "function";
