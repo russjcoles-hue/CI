@@ -36,7 +36,7 @@ jobs:
           gradle-version: "8.7"
 
       - name: Check the rules, lessons and puzzles
-        run: node chess/tests/engine.test.js && node chess/tests/content.test.js > /dev/null
+        run: node chess/tests/engine.test.js && node chess/tests/content.test.js > /dev/null && node chess/tests/league.test.js
 
       - name: Put the game inside the app
         id: web

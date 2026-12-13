@@ -28,10 +28,10 @@
 
   /* an <svg> for a piece letter (P, n, ...) */
   function svg(code, cls) {
-    const t = code.toLowerCase(), white = code !== t;
-    return `<svg class="pc ${white ? "pw" : "pb"} ${cls || ""}" viewBox="0 0 45 45" aria-hidden="true">${SHAPES[t]}</svg>`;
+    const t = code.toLowerCase(), white = code !== t, px = api.style === "pixel" && root.Shop && root.Shop.PX_SVG[t];
+    return `<svg class="pc ${white ? "pw" : "pb"} ${px ? "px" : ""} ${cls || ""}" viewBox="0 0 45 45" aria-hidden="true">${px || SHAPES[t]}</svg>`;
   }
 
-  const api = { svg, SHAPES };
+  const api = { svg, SHAPES, style: "" };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Pieces = api;
 })(typeof window !== "undefined" ? window : this);

@@ -10,18 +10,37 @@
 
   /* ---------- saved progress ---------- */
   const KEY = "chess-coach-v1";
-  const fresh = () => ({ v: 1, done: {}, settings: { sound: true, coords: true, theme: "wood" }, helpers: { dots: true, warn: true, threats: true, mate: true },
+  const owned0 = () => JSON.parse(JSON.stringify(Shop.FREE));
+  const fresh = () => ({ v: 1, done: {}, settings: { sound: true, coords: true, theme: "wood", pieces: "classic", fx: "none" }, helpers: { dots: true, warn: true, threats: true, mate: true },
     level: 1, color: "w", game: null, stats: {}, practice: { mate: [], win: [], mate2: [], sq: {} },
-    history: [], rating: { r: 400, hist: [] }, goals: [] });
+    history: [], rating: { r: 400, hist: [] }, goals: [],
+    // v0.3: coins and the shop, your club, awards, the daily challenge, your mistakes, the league and the cup
+    coins: 0, earned: 0, coinLog: [], owned: owned0(), club: Shop.CLUB(), counts: Rewards.COUNTS(), awards: {}, daily: null, streak: { n: 0, best: 0, last: "" },
+    mist: [], lg: null, cup: null, match: null });
   const S = (() => {
     try {
       const d = JSON.parse(localStorage.getItem(KEY) || "null");
-      if (d && d.v === 1) { const f = fresh(); return Object.assign(f, d, { settings: Object.assign(f.settings, d.settings), helpers: Object.assign(f.helpers, d.helpers), practice: Object.assign(f.practice, d.practice) }); }
+      if (d && d.v === 1) {
+        const f = fresh(), o = f.owned;
+        Object.keys(d.owned || {}).forEach(k => { o[k] = [...new Set((o[k] || []).concat(d.owned[k]))]; });
+        return Object.assign(f, d, { settings: Object.assign(f.settings, d.settings), helpers: Object.assign(f.helpers, d.helpers), practice: Object.assign(f.practice, d.practice),
+          owned: o, club: Object.assign(f.club, d.club), counts: Object.assign(f.counts, d.counts) });
+      }
     } catch (e) {}
     return fresh();
   })();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-  document.body.dataset.theme = S.settings.theme;
+
+  /* the board style and piece set you've picked, as colours on the page */
+  function applyLook() {
+    const b = Shop.BOARDS.find(x => x.id === S.settings.theme) || Shop.BOARDS[0], P = Shop.PIECES.find(x => x.id === S.settings.pieces) || Shop.PIECES[0], st = document.body.style;
+    document.body.dataset.theme = b.id; document.body.dataset.pieces = P.id;
+    st.setProperty("--sq-l", b.l); st.setProperty("--sq-d", b.d); st.setProperty("--sq-lab-l", b.d); st.setProperty("--sq-lab-d", b.l);
+    const detail = { classic: "#E9E1D0", pixel: "#E9E1D0", redblue: "#F7D9D5", chalk: "#FFFFFF", glass: "#DDE6F5", neon: "#FF5ADC", metal: "#5E4310" }[P.id] || "#E9E1D0";
+    st.setProperty("--pw-f", P.wf); st.setProperty("--pw-l", P.wl); st.setProperty("--pb-f", P.bf); st.setProperty("--pb-l", P.bl); st.setProperty("--pb-d", detail);
+    Pieces.style = P.id === "pixel" ? "pixel" : "";
+  }
+  applyLook();
 
   /* ---------- sound: little wooden clicks, made on the fly ---------- */
   const Sound = (() => {
@@ -57,7 +76,8 @@
     gear: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5"/></svg>`,
     x: `<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>`,
     back: `<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>`,
-    you: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.2c.9-3.9 3.7-6 7.2-6s6.3 2.1 7.2 6"/></svg>`
+    you: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.2c.9-3.9 3.7-6 7.2-6s6.3 2.1 7.2 6"/></svg>`,
+    league: `<svg viewBox="0 0 24 24"><path d="M7.5 3.5h9v5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 5.5H4.5a3 3 0 0 0 3 4M16.5 5.5h3a3 3 0 0 1-3 4M12 13v3.5M8.5 20.5h7M9.5 20.5c0-2 1-4 2.5-4s2.5 2 2.5 4"/></svg>`
   };
   const STAR = on => `<svg viewBox="0 0 24 24" class="${on ? "on" : ""}"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8l-5.8 3.3 1.4-6.4-4.9-4.4 6.5-.7z"/></svg>`;
   const stars = (n, max) => `<span class="stars" aria-label="${n} of ${max || 3} stars">${[0, 1, 2].slice(0, max || 3).map(i => STAR(i < n)).join("")}</span>`;
@@ -72,6 +92,46 @@
   const pieceWord = p => `${colorOf(p) === "w" ? "white" : "black"} ${NAME[typeOf(p)]}`;
   const unique = a => [...new Set(a)];
   const later = (ms, fn) => { const t = setTimeout(fn, ms); onLeave(() => clearTimeout(t)); return t; };
+
+  /* ---------- coins, and little pop-ups for what you've earned ---------- */
+  const COIN = `<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#D9AE4A" stroke="#7A5A16" stroke-width="1.6"/><circle cx="12" cy="12" r="6.6" fill="none" stroke="#7A5A16" stroke-width="1.2" opacity=".55"/><path d="M12 7.6v8.8M9.6 9.6h3.6a1.6 1.6 0 0 1 0 3.2h-2.4a1.6 1.6 0 0 0 0 3.2h3.6" fill="none" stroke="#7A5A16" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+  const coinPill = () => `<a class="coins" href="#/shop" aria-label="${S.coins} coins. Open the shop">${COIN}<b>${S.coins}</b></a>`;
+  function toast(html, cls) {
+    let box = $(".toasts");
+    if (!box) { box = document.createElement("div"); box.className = "toasts"; box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
+    const t = document.createElement("div");
+    t.className = "toast " + (cls || ""); t.innerHTML = html;
+    box.appendChild(t);
+    setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 400); }, 3200);
+  }
+  function earn(n, why, quiet) {
+    if (!n) return;
+    S.coins += n; if (n > 0) S.earned += n;
+    S.coinLog.push({ at: Date.now(), n, why }); while (S.coinLog.length > 40) S.coinLog.shift();
+    save();
+    document.querySelectorAll(".coins b").forEach(el => { el.textContent = S.coins; });
+    if (!quiet) toast(`${COIN}<span><b>${n > 0 ? "+" : ""}${n}</b> ${esc(why)}</span>`, "coin-t");
+  }
+  /* something happened (a game, a puzzle, a lesson...): the daily challenge and any awards it unlocks */
+  function happened(e, extra) {
+    const d = Rewards.dailyEvent(S, e);
+    if (d && d.done) {
+      earn(d.coins, "Daily challenge done");
+      if (d.bonus) earn(d.bonus, `${d.streak} days running`);
+      toast(`<span class="fl">${FLAME}</span><span><b>Daily challenge done.</b> Streak: ${d.streak} day${d.streak > 1 ? "s" : ""}.</span>`);
+    }
+    awards(extra);
+    save();
+  }
+  function awards(extra) {
+    // the coins go in straight away; the pop-ups follow one after another (or as one, if there's a pile of them)
+    const got = Rewards.checkAwards(S, extra || { courseDone: LESSONS.every(l => S.done[l.id]) });
+    got.forEach(a => earn(a.coins, a.name, true));
+    if (got.length > 2) setTimeout(() => toast(`<span class="aw">${MEDAL}</span><span><b>${got.length} awards:</b> ${got.map(a => esc(a.name)).join(", ")}. <span class="aw-c">${COIN}+${got.reduce((n, a) => n + a.coins, 0)}</span></span>`, "award-t"), 400);
+    else got.forEach((a, i) => setTimeout(() => toast(`<span class="aw">${MEDAL}</span><span><b>${esc(a.name)}</b> ${esc(a.desc)} <span class="aw-c">${COIN}+${a.coins}</span></span>`, "award-t"), 400 + i * 900));
+  }
+  const FLAME = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.6 3.4 4.8 5.6 4.8 10.6A4.8 4.8 0 0 1 12 18a4.8 4.8 0 0 1-4.8-4.9c0-2.4 1.2-3.6 2.2-4.8.2 1.6.9 2.6 1.9 3.1 0-3.4-.7-5.8.7-8.9z" fill="#F08A4A" stroke="#8A3A12" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+  const MEDAL = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.5h4l1.8 5.5H8.8zM17 2.5h-4l-1.8 5.5h4z" fill="#5A96D4" stroke="#1E3A5E" stroke-width="1"/><circle cx="12" cy="14.5" r="6.5" fill="#D9AE4A" stroke="#7A5A16" stroke-width="1.4"/><path d="M12 10.8l1.2 2.4 2.6.3-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.3z" fill="#FFF3C4"/></svg>`;
 
   function sheet(title, body, buttons) {
     return new Promise(res => {
@@ -201,14 +261,16 @@
   const RANKS = [[0, "Pawn", "P"], [500, "Knight", "N"], [800, "Bishop", "B"], [1100, "Rook", "R"], [1400, "Queen", "Q"], [1700, "King", "K"]];
   const rankOf = r => { let k = 0; RANKS.forEach((x, i) => { if (r >= x[0]) k = i; }); return k; };
 
+  const oppName = h => h.oppName || (LEVELS[h.level - 1] || LEVELS[0]).name;
   function recordGame(G, result, reason, moves) {
     const id = Date.now().toString(36);
-    const prevR = S.rating.r, oppR = OPP_R[G.level], score = result === "w" ? 1 : result === "d" ? 0.5 : 0;
+    const prevR = S.rating.r, oppR = G.oppR || OPP_R[G.level], score = result === "w" ? 1 : result === "d" ? 0.5 : 0;
     const K = S.history.length < 10 ? 48 : 32;
     const expect = 1 / (1 + Math.pow(10, (oppR - prevR) / 400));
     const r = Math.max(100, Math.round(prevR + K * (score - expect)));
     S.rating.r = r; S.rating.hist.push({ id, r });
-    S.history.push({ id, at: new Date().toISOString(), level: G.level, color: G.color, result, reason, start: G.start, moves: moves.slice(), prevR, r });
+    S.history.push({ id, at: new Date().toISOString(), level: G.level || 0, color: G.color, result, reason, start: G.start, moves: moves.slice(), prevR, r,
+      oppName: G.comp ? League.INFO[G.opp].name : null, oppR, comp: G.comp || "friendly" });
     while (S.history.length > 60) S.history.shift();
     while (S.rating.hist.length > 200) S.rating.hist.shift();
     save(); analyse(id);
@@ -234,6 +296,9 @@
       .then(d => {
         const a = d.result;
         g.an = { evals: a.evals, accuracy: a.accuracy, met: a.met, notes: a.notes.map(n => ({ ply: n.ply, san: n.san, uci: n.uci, bestSan: n.bestSan, bestUci: n.bestUci, acc: n.acc, cls: n.cls, tags: n.tags, eval: n.eval })) };
+        // the slips in it come back as puzzles, and a sharp game earns an award
+        Rewards.addMistakes(S, Rewards.mistakesFrom(g, oppName(g)));
+        if (a.accuracy >= 90 && g.moves.length >= 30) { S.counts.acc90++; awards(); }
         save();
         Review.running = null;
         if (Review.watch) Review.watch(id, 1, true);
@@ -337,7 +402,7 @@
       svg.addEventListener("pointerdown", pick); svg.addEventListener("pointermove", e => { if (e.pointerType === "mouse" || e.buttons) pick(e); });
       svg.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") draw(null); });
     };
-    const tip = i => { const g = S.history.find(h => h.id === hist[i].id); return g ? `Game ${i + 1}: ${g.result === "w" ? "won" : g.result === "l" ? "lost" : "drew"} against ${LEVELS[g.level - 1].name}, rating ${hist[i].r}` : `Game ${i + 1}: rating ${hist[i].r}`; };
+    const tip = i => { const g = S.history.find(h => h.id === hist[i].id); return g ? `Game ${i + 1}: ${g.result === "w" ? "won" : g.result === "l" ? "lost" : "drew"} against ${oppName(g)}, rating ${hist[i].r}` : `Game ${i + 1}: rating ${hist[i].r}`; };
     draw(null);
   }
 
@@ -352,9 +417,12 @@
   /* ---------- routing ---------- */
   let leaving = [];
   const onLeave = fn => leaving.push(fn);
-  const ROUTES = { "": home, lesson: lesson, play: playSetup, game: game, practice: practice, puzzle: puzzle, squares: squares, pieces: pieces, settings: settings, notes: notes, you: you, review: review };
-  const PARENT = { lesson: "", play: "", game: "play", practice: "", puzzle: "practice", squares: "practice", pieces: "", settings: "", notes: "settings", you: "", review: "you" };
-  const TAB = { "": "learn", lesson: "learn", settings: "learn", notes: "learn", play: "play", game: "play", practice: "practice", puzzle: "practice", squares: "practice", pieces: "pieces", you: "you", review: "you" };
+  const ROUTES = { "": home, lesson: lesson, play: playSetup, game: game, practice: practice, puzzle: puzzle, squares: squares, pieces: pieces, settings: settings, notes: notes, you: you, review: review,
+    league: league, match: () => game("match"), cup: cup, pens: pens, shop: shop, awards: awardsPage, mistakes: mistakes };
+  const PARENT = { lesson: "", play: "", game: "play", practice: "", puzzle: "practice", squares: "practice", pieces: "", settings: "", notes: "settings", you: "", review: "you",
+    league: "", match: "league", cup: "league", pens: "league", shop: "you", awards: "you", mistakes: "practice" };
+  const TAB = { "": "learn", lesson: "learn", settings: "learn", notes: "learn", play: "play", game: "play", practice: "practice", puzzle: "practice", squares: "practice", pieces: "learn", you: "you", review: "you",
+    league: "league", match: "league", cup: "league", pens: "league", shop: "you", awards: "you", mistakes: "practice" };
   let current = "";
   function route() {
     leaving.forEach(f => f()); leaving = [];
@@ -376,7 +444,7 @@
     return true;
   };
 
-  $(".tabs nav").innerHTML = [["learn", "#/", "Learn"], ["play", "#/play", "Play"], ["practice", "#/practice", "Practice"], ["pieces", "#/pieces", "Pieces"], ["you", "#/you", "You"]]
+  $(".tabs nav").innerHTML = [["learn", "#/", "Learn"], ["play", "#/play", "Play"], ["league", "#/league", "League"], ["practice", "#/practice", "Practice"], ["you", "#/you", "You"]]
     .map(([k, h, t]) => `<a href="${h}" data-tab="${k}">${ICON[k]}<span>${t}</span></a>`).join("");
 
   /* ---------- Learn: the course ---------- */
@@ -390,7 +458,8 @@
     const done = LESSONS.filter(l => S.done[l.id]).length;
     const total = LESSONS.reduce((n, l) => n + lessonStars(l.id), 0);
     view.innerHTML = `
-      <header class="top"><h1>Chess Coach</h1><a class="icon-btn" href="#/settings" aria-label="Settings">${ICON.gear}</a></header>
+      <header class="top"><h1>Chess Coach</h1>${coinPill()}<a class="icon-btn" href="#/settings" aria-label="Settings">${ICON.gear}</a></header>
+      ${dailyCard()}
       <section class="hero">
         <div class="mini"><div id="mini"></div></div>
         <div>
@@ -404,10 +473,20 @@
       ${UNITS.map((u, i) => `<section class="unit"><h2><span class="n">${i + 1}</span>${esc(u.title)}</h2><ol class="lessons">${u.lessons.map(l => {
         const st = lessonStars(l.id), cls = st ? "done" : next && next.id === l.id ? "next" : "";
         return `<li class="${cls}"><a href="#/lesson/${l.id}"><span class="num">${st ? "✓" : l.n}</span><span><span class="t">${esc(l.title)}</span><span class="b">${esc(l.blurb)}</span></span>${st ? stars(st) : ""}</a></li>`;
-      }).join("")}</ol></section>`).join("")}`;
+      }).join("")}</ol></section>`).join("")}
+      <h2 class="section-h">Look things up</h2>
+      <a class="tile" href="#/pieces"><span class="ic">${Pieces.svg("Q")}</span><span><b>Pieces and rules</b><small>How each piece moves, what it's worth, and the rules on one page.</small></span><span class="meta">›</span></a>`;
     const b = new Board($("#mini"), { coords: false });
     const p = next ? firstBoard(next) : new Position(Course.START);
     b.position(p.board);
+  }
+
+  /* today's challenge, with your streak */
+  function dailyCard() {
+    const d = Rewards.daily(S), n = Rewards.streakNow(S);
+    save();
+    return `<section class="daily card ${d.done ? "done" : ""}"><div class="dl-ic" aria-label="Streak: ${n} day${n === 1 ? "" : "s"}">${FLAME}<b>${n}</b></div>
+      <div><div class="k">Today's challenge</div><p>${esc(d.text)}</p><small>${d.done ? "Done. There's a new one tomorrow." : `${d.coins} coins${d.need > 1 ? `. ${d.prog} of ${d.need} so far` : ""}. Keep your streak going: every 7th day pays 100 more.`}</small></div></section>`;
   }
 
   /* ---------- a lesson ---------- */
@@ -737,6 +816,7 @@
     function finish() {
       const got = R.mistakes === 0 ? 3 : R.mistakes <= 2 ? 2 : 1;
       S.done[L.id] = Math.max(S.done[L.id] || 0, got); save();
+      happened({ type: "lesson", id: L.id });
       const nxt = LESSONS[L.n] || null;
       document.querySelectorAll(".pips i").forEach(el => { el.className = "on"; });
       view.querySelector(".coach").remove(); wrap.remove(); extra.remove(); ctl.remove();
@@ -757,13 +837,15 @@
     const rec = l => { const r = S.stats[l] || { w: 0, l: 0, d: 0 }; return r.w + r.l + r.d ? `Won ${r.w}<br>Lost ${r.l}` : ""; };
     const g = S.game;
     view.innerHTML = `
-      <header class="top"><h1>Play</h1></header>
+      <header class="top"><h1>Play</h1>${coinPill()}</header>
+      ${compTile()}
+      <h2 class="section-h">A friendly game</h2>
       ${g ? `<a class="tile" href="#/game"><span class="ic">${Pieces.svg(g.color === "w" ? "K" : "k")}</span><span><b>Carry on</b><small>Your game against ${esc(LEVELS[g.level - 1].name)}, ${g.moves.length} moves in.</small></span><span class="meta">›</span></a>` : ""}
-      <h2 class="section-h">Who do you want to play?</h2>
+      <h3 class="sub-h">Who do you want to play?</h3>
       <div class="cards" id="lv">${LEVELS.map(l => `<button class="pick" aria-pressed="${S.level === l.id}" data-l="${l.id}"><span class="face">${Pieces.svg("pnbr"[l.id - 1])}</span><span><b>${l.name}</b><small>Level ${l.id}. ${esc(l.blurb)}</small></span><span class="rec">${rec(l.id)}</span></button>`).join("")}</div>
-      <h2 class="section-h">You play</h2>
+      <h3 class="sub-h">You play</h3>
       <div class="seg" id="col">${[["w", "White"], ["b", "Black"], ["r", "Either"]].map(([v, t]) => `<button aria-pressed="${S.color === v}" data-c="${v}">${t}</button>`).join("")}</div>
-      <h2 class="section-h">Coach helpers</h2>
+      <h3 class="sub-h">Coach helpers</h3><p class="muted small">These work in league and cup games too.</p>
       ${[["dots", "Show where pieces can go", "Dots appear when you pick up a piece."], ["warn", "Warn me before a blunder", "If a move hangs a piece or lets them checkmate you, I'll ask first."], ["threats", "Point out threats", "After their move, I'll tell you if something of yours is under attack."], ["mate", "Mate watch", "Counts, every move, how many moves you'd need to force checkmate, and how close they are to mating you."]]
         .map(([k, t, d]) => `<label class="switch"><span>${t}<small>${d}</small></span><input type="checkbox" data-h="${k}" ${S.helpers[k] ? "checked" : ""}></label>`).join("")}
       <div class="row" style="margin-top:22px"><button class="btn grow" id="start">${g ? "Start a new game" : "Start the game"}</button></div>`;
@@ -778,18 +860,30 @@
     });
   }
 
+  function compTile() {
+    const n = nextUp();
+    if (!n) return `<a class="tile hot" href="#/league"><span class="ic">${ICON.league}</span><span><b>Join the league</b><small>Four divisions, ten players each, home and away. Work your way up to the Premier League.</small></span><span class="meta">›</span></a>`;
+    const P = League.INFO[n.opp];
+    return `<a class="tile hot" href="#/league"><span class="ic">${Shop.badge(P.name, P.hue, 44)}</span><span><b>${n.kind === "carry" ? "Carry on your match" : n.kind === "pens" ? "Penalties to take" : n.kind === "cup" ? "Cup tie next" : "Next league match"}</b><small>${esc(n.label)}: against ${esc(P.name)} (${S.lg.ratings[n.opp]}).</small></span><span class="meta">›</span></a>`;
+  }
+
   /* ---------- Play: the game ---------- */
-  function game() {
-    if (!S.game) return go("#/play");
+  function game(kind) {
+    const slot = kind === "match" ? "match" : "game", here = slot, G = S[slot];
+    if (!G) return go(slot === "match" ? "#/league" : "#/play");
     focusMode(true);
-    const G = S.game, opp = LEVELS[G.level - 1], me = G.color, them = Chess.other(me);
+    // a league or cup match is against one of the league's players, at their rating and in their style
+    const comp = G.comp || null, P = comp ? League.INFO[G.opp] : null;
+    const opp = comp ? { name: P.name, id: 0 } : LEVELS[G.level - 1], me = G.color, them = Chess.other(me);
+    const spec = comp ? Chess.levelFor(G.oppR, P.style) : G.level;
+    G.hints = G.hints || 0;
     const pos = new Position(G.start);
     const list = [];
     for (const u of G.moves) { const m = pos.find(u); list.push({ by: pos.turn, san: pos.san(m), text: Chess.describe(pos, m), cap: m.captured }); pos.make(m); }
     let busy = false, over = null, hints = 0;
     window.__game = { pos, get busy() { return busy; }, get over() { return over; } };
     view.innerHTML = `
-      <div class="lhead"><a class="icon-btn" href="#/play" aria-label="Leave the game (it's saved)">${ICON.back}</a><h1>You against ${esc(opp.name)}<small>Level ${opp.id}. Your game saves as you go.</small></h1></div>
+      <div class="lhead"><a class="icon-btn" href="${comp ? "#/league" : "#/play"}" aria-label="Leave the game (it's saved)">${ICON.back}</a><h1>You against ${esc(opp.name)}<small>${comp ? `${esc(matchLabel(G))}. No takebacks in league and cup games.` : `Level ${opp.id}. Your game saves as you go.`}</small></h1></div>
       <div class="player" id="pt"></div>
       <div class="board-wrap" id="bw"><div id="bd"></div></div>
       <div class="player" id="pb"></div>
@@ -797,7 +891,7 @@
       ${S.helpers.mate ? `<section class="mw" id="mw" aria-label="Mate watch"><h3>Mate watch</h3>
         ${["me", "them"].map(k => `<div class="mw-row ${k}" data-side="${k}"><span class="mw-meter" aria-hidden="true">${[1, 2, 3].map(i => `<i>${i}</i>`).join("")}</span><span class="mw-txt">Counting…</span><button class="btn ghost small mw-show" data-mw="${k}" hidden>Show</button></div>`).join("")}
         <p class="mw-note" hidden></p></section>` : ""}
-      <div class="controls"><button class="btn ghost small" id="undo">Undo</button><button class="btn ghost small" id="hint">Hint</button><span class="grow"></span><button class="btn ghost small" id="more">Resign or new game</button></div>
+      <div class="controls">${comp ? "" : `<button class="btn ghost small" id="undo">Undo</button>`}<button class="btn ghost small" id="hint">Hint</button><span class="grow"></span><button class="btn ghost small" id="more">${comp ? "Resign" : "Resign or new game"}</button></div>
       <div class="movelist" id="ml" aria-label="Moves so far"></div>`;
     const wrap = $("#bw");
     const board = new Board($("#bd"), { flip: me === "b", coords: S.settings.coords, dots: S.helpers.dots });
@@ -806,8 +900,8 @@
     function strips(thinking) {
       const adv = pos.material(me) - pos.material(them);
       const strip = (color, name, extra) => `<b>${name}</b><span class="caps">${capsOf(color).sort((a, b) => VALUE[typeOf(b)] - VALUE[typeOf(a)]).map(p => Pieces.svg(p)).join("")}</span>${extra}`;
-      $("#pt").innerHTML = strip(them, opp.name, thinking ? `<span class="think">thinking…</span>` : adv < 0 ? `<span class="adv">+${-adv}</span>` : "");
-      $("#pb").innerHTML = strip(me, "You", adv > 0 ? `<span class="adv">+${adv}</span>` : "");
+      $("#pt").innerHTML = strip(them, comp ? `${Shop.badge(P.name, P.hue, 22)} ${esc(P.name)} <small class="muted">${G.oppR}</small>` : esc(opp.name), thinking ? `<span class="think">thinking…</span>` : adv < 0 ? `<span class="adv">+${-adv}</span>` : "");
+      $("#pb").innerHTML = strip(me, `${S.club.name ? Shop.crest(S.club, 18) + " " : ""}${esc(S.club.name || "You")} <small class="muted">${S.rating.r}</small>`, adv > 0 ? `<span class="adv">+${adv}</span>` : "");
     }
     function moveList() {
       $("#ml").innerHTML = list.length ? list.map((x, i) => `<div><span class="n">${i % 2 === 0 ? (i / 2 + 1) + "." : ""}</span><span>${x.by === me ? "You" : esc(opp.name)}: ${esc(x.text)} <span class="s">${esc(x.san)}</span></span></div>`).join("") : `<div><span></span><span class="muted">No moves yet. ${me === "w" ? "You're White, so you go first." : "You're Black, so " + esc(opp.name) + " goes first."}</span></div>`;
@@ -832,7 +926,7 @@
       $("#mw").querySelectorAll(".mw-txt").forEach((el, k) => { el.innerHTML = `<b>${k ? "They" : "You"}</b>: counting…`; });
       $("#mw").querySelectorAll(".mw-show").forEach(el => { el.hidden = true; });
       Work.run("play", { op: "mate", fen, keys: pos.keys, maxN: 3, budget: 900 }).then(r => {
-        if (current !== "game" || pos.fen() !== fen || !$("#mw")) return;
+        if (current !== here || pos.fen() !== fen || !$("#mw")) return;
         mwPrev = mw; mw = r; mwShown = { me: 0, them: 0 };
         $("#mw").classList.remove("busy");
         const row = (k, res, text) => {
@@ -890,25 +984,55 @@
       return { text: `Heads up: your ${NAME[typeOf(pos.board[h.sq])]} on ${sqName(h.sq)} is under attack.`, arrow: [h.by, h.sq, "bad"] };
     }
 
+    /* the game's over: record it, pay out the coins, move the league or cup on, and say how it went */
+    function finish(result, reason) {
+      if (!comp) { const r = S.stats[G.level] = S.stats[G.level] || { w: 0, l: 0, d: 0 }; r[result]++; }
+      S[slot] = null; save();
+      const counted = reason !== "resign" || pos.hist.length >= 4 || comp;
+      const gid = counted ? recordGame(G, result, reason, pos.hist.map(h => uci(h.m))) : null;
+      const rec = gid ? S.history[S.history.length - 1] : null;
+      const sum = Rewards.summarise(pos.hist, me, { result, reason, me, oppR: G.oppR || OPP_R[G.level], myR: rec ? rec.prevR : S.rating.r, comp: comp || "friendly", level: G.level, hints: G.hints });
+      const coins = Rewards.gameCoins(sum);
+      if (rec) rec.coins = coins.total;
+      Rewards.countGame(S.counts, sum);
+      earn(coins.total, "coins from the game", true);
+      let note = "";
+      if (comp === "league") note = leagueResult(G, result);
+      if (comp === "cup") note = result === "d" ? cupDrawn(G) : cupResult(result === "w" ? League.ME : G.opp, "game");
+      happened({ type: "game", sum });
+      if (result === "w") { Sound.win(); later(250, () => { if (S.settings.fx === "topple") topple(); else Shop.celebrate(S.settings.fx, [S.club.c1, S.club.c2]); }); } else if (result === "l") Sound.bad();
+      const coinTxt = `<span class="coin-line">${COIN} <b>+${coins.total}</b> coins: ${coins.caps ? `${coins.caps} for the pieces you took` : "no captures"}${coins.res ? `, ${coins.res} for the ${result === "w" ? "win" : result === "d" ? "draw" : "game"}` : ""}.</span>`;
+      return { gid, coins, note, coinTxt };
+    }
+    // their king falls over, for the King topple celebration
+    function topple() {
+      const k = pos.kingSq(them), el = k >= 0 && $(`#bd .pi[data-sq="${k}"]`);
+      if (el && el.animate && !Board.still) el.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(-12deg)", offset: .3 }, { transform: "rotate(92deg) translateY(10%)", opacity: 1 }, { transform: "rotate(90deg) translateY(10%)", opacity: .85 }], { duration: 1100, easing: "cubic-bezier(.5,0,.7,1)", fill: "forwards" });
+    }
+
     function checkOver() {
       const st = pos.status();
       if (!st) return false;
       over = st;
-      const r = S.stats[G.level] = S.stats[G.level] || { w: 0, l: 0, d: 0 };
       const result = st.winner === me ? "w" : st.winner === them ? "l" : "d";
-      r[result]++;
-      S.game = null; save();
-      const gid = recordGame(G, result, st.reason, pos.hist.map(h => uci(h.m)));
+      const F = finish(result, st.reason), gid = F.gid;
       const why = { checkmate: "Checkmate.", stalemate: "Stalemate: no legal moves, but not in check.", repetition: "The same position came up three times.", fifty: "Fifty moves each with no capture or pawn move.", material: "Neither side has enough pieces left to checkmate." }[st.reason];
-      if (result === "w") Sound.win(); else if (result === "l") Sound.bad();
       say(result === "w" ? "You won! " + why : result === "l" ? `${opp.name} won. ${why}` : "It's a draw. " + why);
-      later(700, async () => {
+      later(900, async () => {
+        const title = result === "w" ? "You won!" : result === "l" ? `${opp.name} won` : "It's a draw";
+        if (comp) {
+          const pensDue = comp === "cup" && S.pens;
+          const choice = await sheet(title, `${why} ${F.note}<br>${F.coinTxt}`,
+            [...(pensDue ? [{ label: "Take the penalties", value: "pens" }] : []), { label: "Review the game", value: "review", ghost: !!pensDue }, { label: comp === "cup" && !pensDue ? "The cup" : "League table", value: "table", ghost: true }]);
+          if (choice === "pens") go("#/pens"); else if (choice === "review") go("#/review/" + gid); else go(comp === "cup" && !pensDue ? "#/cup" : "#/league");
+          return;
+        }
         const nextLv = LEVELS[G.level];
-        const choice = await sheet(result === "w" ? "You won!" : result === "l" ? `${opp.name} won` : "It's a draw",
-          result === "w" ? `${why} ${nextLv ? `Ready to try ${nextLv.name}?` : "You've beaten the strongest level."}` : result === "l" ? `${why} Use Undo to go back and see where it turned, or start again.` : why,
+        const choice = await sheet(title,
+          (result === "w" ? `${why} ${nextLv ? `Ready to try ${nextLv.name}?` : "You've beaten the strongest level."}` : result === "l" ? `${why} Use Undo to go back and see where it turned, or start again.` : why) + `<br>${F.coinTxt}`,
           [{ label: "Review the game", value: "review" }, ...(result === "w" && nextLv ? [{ label: `Play ${nextLv.name}`, value: "up", ghost: true }] : []), ...(result === "l" ? [{ label: "Undo", value: "undo", ghost: true }] : []), { label: "New game", value: "new", ghost: true }, { label: "Close", value: null, ghost: true }]);
         if (choice === "review") go("#/review/" + gid);
-        else if (choice === "undo") { unrecord(gid); S.game = G; r.l--; save(); over = null; undo(); }
+        else if (choice === "undo") { unrecord(gid); earn(-F.coins.total, "taken back with the game", true); S.game = G; S.stats[G.level].l--; save(); over = null; undo(); }
         else if (choice === "new" || choice === "up") { if (choice === "up") S.level = G.level + 1; S.game = { start: Course.START, moves: [], level: S.level, color: G.color }; save(); go("#/game"); }
       });
       return true;
@@ -917,8 +1041,8 @@
     async function computerTurn() {
       if (over || pos.turn === me) return;
       busy = true; strips(true);
-      const m = await AI.move(pos, G.level);
-      if (current !== "game" || S.game !== G) return;
+      const m = await AI.move(pos, spec);
+      if (current !== here || S[slot] !== G) return;
       busy = false;
       const text = Chess.describe(pos, m);
       commit(m, false);
@@ -969,22 +1093,25 @@
       onMove: userMove,
       onIllegal: (from, to) => say(Coach.whyNot(pos, from, to))
     });
-    $("#undo").addEventListener("click", undo);
+    if ($("#undo")) $("#undo").addEventListener("click", undo);
     $("#hint").addEventListener("click", () => {
       if (busy || over || pos.turn !== me) return;
       const h = Chess.hint(pos);
       if (!h) return;
+      G.hints++; save();
       board.marks(lastMarks({ arrows: [[h.move.from, h.move.to]] }));
       say(`Try ${esc(Chess.describe(pos, h.move).charAt(0).toLowerCase() + Chess.describe(pos, h.move).slice(1))}. ${h.why}`);
     });
     $("#more").addEventListener("click", async () => {
       if (over) return;
-      const c = await sheet("Resign or start again?", "Resigning counts as a loss. Starting again just wipes this game.", [{ label: "Resign", value: "resign" }, { label: "New game", value: "new", ghost: true }, { label: "Keep playing", value: null, ghost: true }]);
+      const c = comp ? await sheet("Resign?", `It counts as a loss${comp === "league" ? ": no points" : ", and you're out of the cup"}.`, [{ label: "Resign", value: "resign" }, { label: "Keep playing", value: null, ghost: true }])
+        : await sheet("Resign or start again?", "Resigning counts as a loss. Starting again just wipes this game.", [{ label: "Resign", value: "resign" }, { label: "New game", value: "new", ghost: true }, { label: "Keep playing", value: null, ghost: true }]);
       if (c === "resign") {
-        const r = S.stats[G.level] = S.stats[G.level] || { w: 0, l: 0, d: 0 }; r.l++; S.game = null; save(); over = { reason: "resign" };
-        const gid = pos.hist.length >= 4 ? recordGame(G, "l", "resign", pos.hist.map(h => uci(h.m))) : null;
-        say(`You resigned. ${esc(opp.name)} takes this one.`);
-        later(600, () => go(gid ? "#/review/" + gid : "#/play"));
+        over = { reason: "resign" };
+        const F = finish("l", "resign");
+        say(`You resigned. ${esc(opp.name)} takes this one. ${F.note}`);
+        if (F.coins.total) toast(`${COIN}<span><b>+${F.coins.total}</b> coins from the game</span>`, "coin-t");
+        later(comp ? 1400 : 600, () => go(F.gid ? "#/review/" + F.gid : comp ? "#/league" : "#/play"));
       }
       if (c === "new") { S.game = { start: Course.START, moves: [], level: G.level, color: G.color }; save(); go("#/game"); }
     });
@@ -993,10 +1120,385 @@
     if (!checkOver()) {
       const t = pos.turn === me ? threatNote() : null;
       const goals = S.goals.map(k => (GOALS.find(g => g.k === k) || {}).name).filter(Boolean);
-      say(list.length ? (pos.turn === me ? "Your move." + (t ? "<br>" + t.text : "") : `${esc(opp.name)} is thinking.`) : (me === "w" ? "You're White, so you go first. Remember: centre, develop, castle." : `You're Black. ${esc(opp.name)} goes first.`) + (goals.length ? `<br>Your goals this game: ${goals.map(esc).join("; ")}.` : ""));
+      const banter = comp && !list.length ? `<b>${esc(P.name)}</b>: “${esc(P.line)}”<br>` : "";
+      say(banter + (list.length ? (pos.turn === me ? "Your move." + (t ? "<br>" + t.text : "") : `${esc(opp.name)} is thinking.`) : (me === "w" ? "You're White, so you go first. Remember: centre, develop, castle." : `You're Black. ${esc(opp.name)} goes first.`) + (goals.length ? `<br>Your goals this game: ${goals.map(esc).join("; ")}.` : "")));
       computerTurn();
       mateWatch();
     }
+  }
+
+  /* ---------- the league ---------- */
+  const ME = League.ME;
+  const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+  const pName = id => id === ME ? (S.club.name || "You") : League.INFO[id].name;
+  const pMark = (id, size) => id === ME ? Shop.crest(S.club, size ? size * 0.85 : 22) : Shop.badge(League.INFO[id].name, League.INFO[id].hue, size || 26);
+  const STYLE = { attacker: "Attacker: loves a check", grabber: "Grabber: takes anything going", solid: "Solid: castles early, hard to break down", "": "All-rounder" };
+  const score = r => r === "w" ? "1–0" : r === "b" ? "0–1" : "½–½";
+  function matchLabel(G) {
+    if (G.comp === "cup") return `The cup, ${League.CUP_ROUNDS[G.round].toLowerCase()}`;
+    const d = S.lg ? League.myDiv(S.lg) : 3;
+    return `${League.DIVS[d]}, matchday ${G.md + 1} of 18`;
+  }
+  /* the next thing to play: a match you've started, penalties, a cup tie that's due, or the next league game */
+  function nextUp() {
+    if (!S.lg) return null;
+    if (S.match) return { kind: "carry", opp: S.match.opp, color: S.match.color, label: matchLabel(S.match) };
+    if (S.pens) return { kind: "pens", opp: S.pens.opp, label: "Cup penalties" };
+    if (League.cupDue(S.lg, S.cup)) { const t = League.cupTie(S.cup); return { kind: "cup", opp: t[0] === ME ? t[1] : t[0], color: t[0] === ME ? "w" : "b", label: `The cup, ${League.CUP_ROUNDS[S.cup.round].toLowerCase()}` }; }
+    const f = League.myFixture(S.lg);
+    return f ? { kind: "league", opp: f.opp, color: f.color, label: `${League.DIVS[f.div]}, matchday ${f.md + 1} of 18` } : null;
+  }
+  function startMatch() {
+    const n = nextUp();
+    if (!n) return;
+    if (n.kind === "carry") return go("#/match");
+    if (n.kind === "pens") return go("#/pens");
+    S.match = n.kind === "cup" ? { comp: "cup", season: S.cup.season, round: S.cup.round, opp: n.opp, oppR: S.lg.ratings[n.opp], color: n.color, start: Course.START, moves: [] }
+      : { comp: "league", season: S.lg.season, md: S.lg.md, opp: n.opp, oppR: S.lg.ratings[n.opp], color: n.color, start: Course.START, moves: [] };
+    save(); go("#/match");
+  }
+  function leagueResult(G, result) {
+    const lg = S.lg;
+    if (!lg || G.season !== lg.season || G.md !== lg.md) return "";
+    const white = result === "d" ? "d" : (result === "w") === (G.color === "w") ? "w" : "b";
+    const done = League.playMatchday(lg, white, S.rating.r);
+    League.cupCatchUp(lg, S.cup, S.rating.r);
+    if (done) return seasonEnd();
+    const d = League.myDiv(lg), t = League.table(lg, d, S.rating.r), mine = t.find(r => r.id === ME);
+    save();
+    return `${result === "w" ? "Three points." : result === "d" ? "A point." : "No points this time."} You're ${ord(mine.pos)} in ${League.DIVS[d]} with ${mine.pts} point${mine.pts === 1 ? "" : "s"}.`;
+  }
+  function seasonEnd() {
+    const sum = League.endSeason(S.lg, S.rating.r);
+    const prize = { champion: 500, up: 250, stay: 75, down: 25 }[sum.out] + (sum.pos === 1 && sum.out === "up" ? 150 : 0);
+    S.lastSeason = Object.assign(sum, { prize, seen: false });
+    S.cup = League.newCup(S.lg);
+    earn(prize, "end of season prize money");
+    awards(); save();
+    const what = { champion: "Champions of the Premier League!", up: sum.pos === 1 ? "Champions, and promoted!" : "Promoted!", stay: "You stay up.", down: "Relegated, but you'll bounce back." }[sum.out];
+    return `That's the season over: you finished ${ord(sum.pos)} in ${sum.divName}. ${what}`;
+  }
+  function cupDrawn(G) {
+    S.pens = { opp: G.opp, oppR: G.oppR, season: G.season, round: G.round, me: [], them: [], used: [] };
+    save();
+    return "It's a draw, so it goes to penalties: five checkmate-in-one puzzles each, and they take theirs too.";
+  }
+  function cupResult(win, how) {
+    const cup = S.cup;
+    if (!cup || !cup.alive) return "";
+    League.playCupRound(S.lg, cup, { win, how }, S.rating.r);
+    if (win === ME) { S.counts.cupTies++; if (how === "pens") S.counts.pens++; earn(40, "cup tie won"); }
+    if (cup.winner === ME) earn(300, "cup winners");
+    awards(); save();
+    return win === ME ? (cup.winner === ME ? "You've won the cup!" : `You're through to the ${League.CUP_ROUNDS[cup.round].toLowerCase()}.`) : "You're out of the cup.";
+  }
+
+  function playerSheet(id) {
+    if (id === ME) return go("#/shop/club");
+    const P = League.INFO[id], lg = S.lg, games = [];
+    lg.fx.forEach((rounds, d) => rounds.forEach((round, md) => round.forEach(([w, b], i) => {
+      if (!((w === ME && b === id) || (b === ME && w === id))) return;
+      const r = lg.res[d][md][i];
+      games.push(`${w === ME ? "You (White)" : "You (Black)"}: ${r ? ((r === "d") ? "drew" : (r === "w") === (w === ME) ? "won" : "lost") : `matchday ${md + 1}`}`);
+    })));
+    const past = S.history.filter(h => h.oppName === P.name), pw = past.filter(h => h.result === "w").length, pl = past.filter(h => h.result === "l").length;
+    sheet(P.name, `Rating ${lg.ratings[id]}. ${STYLE[P.style]}.<br>“${esc(P.line)}”${games.length ? "<br><br>This season: " + games.join("; ") + "." : ""}${past.length ? `<br>All time against you: won ${pl}, lost ${pw}, drawn ${past.length - pw - pl}.` : ""}`, [{ label: "Close", value: null }]);
+  }
+
+  function tableHTML(d, highlight) {
+    const lg = S.lg, t = League.table(lg, d, S.rating.r);
+    return `<table class="ltable"><thead><tr><th class="ps" aria-label="Position">#</th><th class="nm">Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="pt">Pts</th><th class="fm">Form</th></tr></thead><tbody>
+      ${t.map(r => `<tr class="z-${League.zone(d, r.pos)} ${r.id === ME && highlight ? "me" : ""}" data-p="${r.id}"><td class="ps">${r.pos}</td><td class="nm"><span>${pMark(r.id, 22)}<span>${esc(pName(r.id))}<small>${League.rating(lg, r.id, S.rating.r)}</small></span></span></td>
+        <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td class="pt">${r.pts}</td><td class="fm">${r.form.map(x => `<i class="f-${x}">${x.toUpperCase()}</i>`).join("")}</td></tr>`).join("")}</tbody></table>
+      <p class="muted small key">${d > 0 ? `<span class="k-up"></span>Top two go up. ` : `<span class="k-champ"></span>Top of the table are champions. `}${d < 3 ? `<span class="k-down"></span>Bottom two go down.` : ""} Tap a name to see them.</p>`;
+  }
+
+  function league(arg) {
+    if (!S.lg) return leagueJoin();
+    const lg = S.lg, d = League.myDiv(lg), n = nextUp(), myR = S.rating.r;
+    const view_d = arg !== undefined && arg !== "" && !isNaN(+arg) ? Math.max(0, Math.min(3, +arg)) : d;
+    const L = S.lastSeason && !S.lastSeason.seen ? S.lastSeason : null;
+    const P = n && League.INFO[n.opp];
+    const lastMd = lg.md - 1, lastRes = lastMd >= 0 ? lg.fx[d][lastMd].map(([w, b], i) => ({ w, b, r: lg.res[d][lastMd][i] })) : [];
+    const mine = lg.fx[d].map((round, md) => { const i = round.findIndex(g => g.includes(ME)), [w, b] = round[i], r = lg.res[d][md][i]; return { md, w, b, r, opp: w === ME ? b : w, col: w === ME ? "w" : "b" }; });
+    const cup = S.cup;
+    view.innerHTML = `
+      <header class="top"><h1>League</h1>${coinPill()}</header>
+      ${L ? `<section class="card season-card ${L.out}"><div class="k">Season ${L.season} is over</div><h2>${{ champion: "Champions!", up: L.pos === 1 ? "Champions, and promoted!" : "Promoted!", stay: "Safe for another season", down: "Relegated" }[L.out]}</h2>
+        <p>You finished ${ord(L.pos)} in ${esc(L.divName)} with ${L.pts} points (won ${L.w}, drew ${L.d}, lost ${L.l}). ${L.out === "down" ? "Next season's a chance to go straight back up." : L.out === "stay" ? "Finish in the top two next time to go up." : ""}</p>
+        <p class="coin-line">${COIN} <b>+${L.prize}</b> prize money.</p><button class="btn" id="seen">Start season ${lg.season}</button></section>` : ""}
+      ${n ? `<section class="card next-card"><div class="k">${n.kind === "carry" ? "In progress" : n.kind === "pens" ? "Penalties" : "Next match"}: ${esc(n.label)}</div>
+        <div class="vs"><span class="side">${pMark(ME, 40)}<b>${esc(S.club.name || "You")}</b><small>${myR}${n.color ? `. ${n.color === "w" ? "White (home)" : "Black (away)"}` : ""}</small></span><span class="v">v</span>
+          <span class="side" data-p="${n.opp}">${pMark(n.opp, 40)}<b>${esc(P.name)}</b><small>${lg.ratings[n.opp]}. ${esc(STYLE[P.style].split(":")[0])}</small></span></div>
+        <button class="btn grow" id="play">${n.kind === "carry" ? "Carry on" : n.kind === "pens" ? "Take the penalties" : n.kind === "cup" ? "Play the cup tie" : "Play"}</button></section>` : ""}
+      <h2 class="section-h">Season ${lg.season}</h2>
+      <div class="seg div-seg" id="dv">${League.DIVS.map((nm, k) => `<button aria-pressed="${k === view_d}" data-d="${k}">${nm.replace(" League", "")}</button>`).join("")}</div>
+      <div class="card table-card"><h3>${League.DIVS[view_d]}${view_d === d ? "" : ""}</h3>${tableHTML(view_d, view_d === d)}</div>
+      ${lastRes.length ? `<h2 class="section-h">Matchday ${lastMd + 1} results</h2><ul class="results">${lastRes.map(x => `<li class="${x.w === ME || x.b === ME ? "me" : ""}"><span>${esc(pName(x.w))}</span><b>${score(x.r)}</b><span>${esc(pName(x.b))}</span></li>`).join("")}</ul>` : ""}
+      <h2 class="section-h">Your fixtures</h2>
+      <ul class="fixtures">${mine.map(x => `<li class="${x.md === lg.md ? "next" : ""}" data-p="${x.opp}"><span class="md">${x.md + 1}</span><span>${pMark(x.opp, 20)} ${esc(pName(x.opp))}<small>${x.col === "w" ? "White, home" : "Black, away"}</small></span><span class="res ${x.r ? (x.r === "d" ? "d" : (x.r === "w") === (x.col === "w") ? "w" : "l") : ""}">${x.r ? (x.r === "d" ? "D" : (x.r === "w") === (x.col === "w") ? "W" : "L") : x.md === lg.md ? "Next" : ""}</span></li>`).join("")}</ul>
+      <a class="tile" href="#/cup"><span class="ic">${ICON.league}</span><span><b>The cup</b><small>${!cup ? "" : cup.winner ? `Won by ${esc(pName(cup.winner))}.` : cup.alive ? `You're in the ${League.CUP_ROUNDS[cup.round].toLowerCase()}${League.cupDue(lg, cup) ? ", and it's next" : `, after matchday ${League.CUP_AFTER[cup.round]}`}.` : `You're out. ${League.CUP_ROUNDS[cup.round] || "Final"} next.`}</small></span><span class="meta">›</span></a>
+      ${lg.hist.length ? `<h2 class="section-h">Your seasons</h2><ul class="seasons">${lg.hist.slice().reverse().map(h => `<li><span>Season ${h.season}</span><span>${League.DIVS[h.div]}: ${ord(h.pos)}, ${h.pts} pts</span><span class="out ${h.out}">${{ champion: "Champions", up: "Promoted", stay: "", down: "Relegated" }[h.out]}</span></li>`).join("")}</ul>` : ""}
+      <p class="muted small">Everyone plays everyone twice, once with White and once with Black. A win's 3 points, a draw 1. Your games are real; the others are worked out from the players' ratings. No takebacks in league or cup games, but the blunder warning and hints still work if you've got them switched on.</p>`;
+    if ($("#seen")) $("#seen").addEventListener("click", () => { S.lastSeason.seen = true; save(); league(); });
+    if ($("#play")) $("#play").addEventListener("click", startMatch);
+    $("#dv").addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (b) location.replace("#/league/" + b.dataset.d); });
+    const tap = e => { const r = e.target.closest("[data-p]"); if (r && !e.target.closest("#dv")) playerSheet(r.dataset.p); };
+    view.addEventListener("click", tap);
+    onLeave(() => view.removeEventListener("click", tap));
+  }
+
+  function leagueJoin() {
+    view.innerHTML = `
+      <header class="top"><h1>League</h1>${coinPill()}</header>
+      <section class="card join">
+        <div class="k">Four divisions, ten players each</div><h2>Join the league</h2>
+        <p>You start in League Two with nine computer players, each with a name, a rating and a style of their own. Everyone plays everyone twice: once with White (home) and once with Black (away). That's 18 games a season.</p>
+        <p>A win's 3 points, a draw 1, a loss 0. Finish in the top two and you go up a division; the bottom two go down. Work your way up to the Premier League, where the best players are.</p>
+        <p>There's a cup as well: a knockout, one game a round, and if it's a draw you go to penalties, which are checkmate-in-one puzzles.</p>
+        <p>Every game pays coins: the value of each piece you take, plus 50 for a win, 30 for a draw and 10 for a loss.</p>
+        <label class="field"><span>Your club's name</span><input id="cn" maxlength="24" placeholder="For example: Somerset Knights" value="${esc(S.club.name)}"></label>
+        <p class="muted small">You can change it, and your colours and crest, in the shop.</p>
+        <button class="btn grow" id="join">Join League Two</button>
+      </section>`;
+    $("#join").addEventListener("click", () => {
+      const nm = $("#cn").value.trim();
+      S.club.name = nm || "You";
+      S.club.short = (nm || "YOU").replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() || "YOU";
+      S.lg = League.newWorld(Date.now() % 1e9);
+      S.cup = League.newCup(S.lg);
+      save(); league();
+    });
+  }
+
+  /* ---------- the cup ---------- */
+  function cup() {
+    if (!S.lg || !S.cup) return go("#/league");
+    const c = S.cup, lg = S.lg;
+    const tie = (a, b, r) => `<li class="${a === ME || b === ME ? "me" : ""}"><span class="${r && r.win === a ? "won" : ""}">${pMark(a, 18)} ${esc(pName(a))}</span><span class="v">${r ? (r.how === "pens" ? "pens" : "v") : "v"}</span><span class="${r && r.win === b ? "won" : ""}">${esc(pName(b))} ${pMark(b, 18)}</span></li>`;
+    view.innerHTML = `
+      <div class="lhead"><a class="icon-btn" href="#/league" aria-label="Back to the league">${ICON.back}</a><h1>The cup<small>Season ${c.season}. One game a round; a draw goes to penalties.</small></h1></div>
+      <section class="card">${c.winner ? `<h2>${c.winner === ME ? "You won the cup!" : `${esc(pName(c.winner))} won the cup`}</h2>` : c.alive ? `<h2>You're in the ${League.CUP_ROUNDS[c.round].toLowerCase()}</h2><p>${League.cupDue(lg, c) ? "It's your next game." : `It comes up after league matchday ${League.CUP_AFTER[c.round]}.`} Each round you win pays 40 coins, and winning the cup pays 300.</p>` : `<h2>You're out</h2><p>The rest of the cup carries on as the league goes.</p>`}</section>
+      ${c.ties.length ? `<h2 class="section-h">${League.CUP_ROUNDS[c.round]}</h2><ul class="ties">${c.ties.map(([a, b]) => tie(a, b, null)).join("")}</ul>` : ""}
+      ${c.rounds.map((rs, k) => ({ rs, k })).reverse().map(({ rs, k }) => `<h2 class="section-h">${League.CUP_ROUNDS[k]}</h2><ul class="ties">${rs.map(r => tie(r.a, r.b, r)).join("")}</ul>`).join("")}`;
+  }
+
+  /* ---------- cup penalties: checkmate in one, five each ---------- */
+  function pens() {
+    const Q = S.pens;
+    if (!Q) return go("#/league");
+    focusMode(true);
+    const P = League.INFO[Q.opp], skill = League.penSkill(Q.oppR);
+    view.innerHTML = `
+      <div class="lhead"><a class="icon-btn" href="#/league" aria-label="Leave (the shootout's saved)">${ICON.back}</a><h1>Penalties<small>Against ${esc(P.name)}. One go at each: find the checkmate.</small></h1></div>
+      <div class="shootout" id="so"></div>
+      ${coachHTML()}
+      <div class="board-wrap" id="bw"><div id="bd"></div></div>`;
+    const board = new Board($("#bd"), { coords: S.settings.coords });
+    let pos = null, busy = false;
+    const total = a => a.filter(Boolean).length;
+    function strip() {
+      const n = Math.max(5, Q.me.length, Q.them.length + (Q.me.length > Q.them.length ? 1 : 0));
+      const row = (who, arr) => `<div class="so-row"><span class="so-n">${who}</span>${Array.from({ length: n }, (_, i) => `<i class="${arr[i] === true ? "in" : arr[i] === false ? "out" : ""}">${arr[i] === true ? "✓" : arr[i] === false ? "✗" : ""}</i>`).join("")}<b>${total(arr)}</b></div>`;
+      $("#so").innerHTML = row(esc(S.club.short || "You"), Q.me) + row(esc(P.name.split(" ")[0]), Q.them);
+    }
+    function decided() {
+      const a = Q.me.length, b = Q.them.length, sa = total(Q.me), sb = total(Q.them);
+      if (a <= 5 && b <= 5) {
+        if (sa > sb + (5 - b)) return ME;
+        if (sb > sa + (5 - a)) return Q.opp;
+        if (a === 5 && b === 5 && sa !== sb) return sa > sb ? ME : Q.opp;
+        return null;
+      }
+      return a === b && sa !== sb ? (sa > sb ? ME : Q.opp) : null;
+    }
+    function end(win) {
+      const note = cupResult(win, "pens");
+      S.pens = null; save();
+      if (win === ME) { Sound.win(); Shop.celebrate(S.settings.fx === "topple" ? "confetti" : S.settings.fx, [S.club.c1, S.club.c2]); } else Sound.bad();
+      later(700, async () => { await sheet(win === ME ? "You win on penalties!" : `${P.name} wins on penalties`, note, [{ label: "The cup", value: 1 }]); go("#/cup"); });
+    }
+    function theirKick() {
+      busy = true;
+      say(`${esc(P.name)} steps up…`);
+      later(1100, () => {
+        const goal = Math.random() < skill;
+        Q.them.push(goal); save(); strip();
+        say(goal ? `${esc(P.name)} finds it. Goal.` : `${esc(P.name)} misses!`, "", goal ? "bad" : "good");
+        const w = decided();
+        if (w) return end(w);
+        later(1000, myKick);
+      });
+    }
+    function myKick() {
+      const pool = Puzzles.MATE.map((_, i) => i).filter(i => !Q.used.includes(i));
+      const k = (pool.length ? pool : Puzzles.MATE.map((_, i) => i))[Math.floor(Math.random() * (pool.length || Puzzles.MATE.length))];
+      Q.used.push(k); Q.cur = k; save();
+      const z = Puzzles.MATE[k];
+      pos = new Position(z.fen); (z.play || []).forEach(m => pos.play(m));
+      board.position(pos.board); board.marks({ check: checkSq(pos) });
+      busy = false;
+      say(`Your penalty${Q.me.length >= 5 ? " (sudden death)" : ""}: White to move, checkmate in one. One go.`);
+    }
+    board.set({
+      movable: sq => !busy && pos && pos.board[sq] && colorOf(pos.board[sq]) === pos.turn,
+      targets: sq => unique(pos.moves(sq).map(m => m.to)),
+      onIllegal: (from, to) => say(Coach.whyNot(pos, from, to), "That one doesn't count. Try a legal move.", "bad"),
+      onMove: async (from, to, dragged) => {
+        const cands = pos.moves(from).filter(m => m.to === to);
+        let m = cands[0];
+        if (cands.length > 1) { const p = await pickPromo($("#bw"), pos.turn); m = cands.find(x => typeOf(x.promo) === p); }
+        busy = true;
+        const res = Coach.checkGoal(pos, m, { mate: true });
+        pos.make(m); moveSound(pos, m);
+        board.position(pos.board, dragged ? null : animFor(m)); board.marks({ last: [m.from, m.to], check: checkSq(pos) });
+        Q.me.push(!!res.ok); Q.cur = null; save(); strip();
+        if (res.ok) { Sound.good(); say("Checkmate. Goal!", "", "good"); } else { Sound.bad(); say("No checkmate there. Missed.", "", "bad"); }
+        const w = decided();
+        if (w) return end(w);
+        later(1200, theirKick);
+      }
+    });
+    strip();
+    if (Q.me.length > Q.them.length) theirKick(); else myKick();
+  }
+
+  /* ---------- the shop ---------- */
+  function buy(kind, id, price, name) {
+    return (async () => {
+      if (S.owned[kind].includes(id)) return true;
+      if (S.coins < price) { await sheet("Not enough coins yet", `${esc(name)} costs ${price}. You've got ${S.coins}, so ${price - S.coins} more to go. Every game pays: the pieces you take, plus 50 for a win.`, [{ label: "OK", value: null }]); return false; }
+      if (!(await sheet(`Buy ${name}?`, `It costs ${price} coins. You've got ${S.coins}.`, [{ label: `Buy for ${price}`, value: true }, { label: "Not now", ghost: true, value: false }]))) return false;
+      S.owned[kind].push(id); S.counts.bought++;
+      earn(-price, `spent on ${name}`, true);
+      Sound.good(); awards(); save();
+      return true;
+    })();
+  }
+  function shop(tab) {
+    tab = ["board", "pieces", "club", "wins"].includes(tab) ? tab : "board";
+    const has = (k, id) => S.owned[k].includes(id);
+    const tag = (k, id, price, inUse) => inUse ? `<span class="ptag on">In use</span>` : has(k, id) ? `<span class="ptag">Owned</span>` : `<span class="ptag price">${COIN}${price}</span>`;
+    const mini = b => `<div class="sw-board">${Array.from({ length: 16 }, (_, i) => `<i style="background:${((i >> 2) + i) % 2 ? b.d : b.l}"></i>`).join("")}</div>`;
+    let body = "";
+    if (tab === "board") body = `<div class="shop-grid">${Shop.BOARDS.map(b => `<button class="item" data-k="board" data-id="${b.id}">${mini(b)}<b>${b.name}</b>${tag("board", b.id, b.price, S.settings.theme === b.id)}</button>`).join("")}</div>`;
+    if (tab === "pieces") body = `<div class="shop-grid">${Shop.PIECES.map(p => `<button class="item" data-k="pieces" data-id="${p.id}"><div class="sw-pieces" style="--pw-f:${p.wf};--pw-l:${p.wl};--pb-f:${p.bf};--pb-l:${p.bl}" data-set="${p.id}">${p.id === "pixel" ? ["K", "q", "N"].map(c => `<svg class="pc ${c === c.toUpperCase() ? "pw" : "pb"} px" viewBox="0 0 45 45">${Shop.PX_SVG[c.toLowerCase()]}</svg>`).join("") : ["K", "q", "N"].map(c => `<svg class="pc ${c === c.toUpperCase() ? "pw" : "pb"}" viewBox="0 0 45 45">${Pieces.SHAPES[c.toLowerCase()]}</svg>`).join("")}</div><b>${p.name}</b>${tag("pieces", p.id, p.price, S.settings.pieces === p.id)}</button>`).join("")}</div>`;
+    if (tab === "wins") body = `<div class="shop-list">${Shop.FX.map(f => `<button class="item row-item" data-k="fx" data-id="${f.id}"><span><b>${f.name}</b><small>${f.desc}</small></span>${tag("fx", f.id, f.price, S.settings.fx === f.id)}</button>`).join("")}</div>
+      <button class="btn ghost small" id="tryfx" style="margin-top:12px">Try the one in use</button>`;
+    if (tab === "club") {
+      const opt = (k, list, cur) => `<div class="opts">${list.map(([id, name, price]) => `<button class="opt ${cur === id ? "on" : ""}" data-k="${k}" data-id="${id}" data-price="${price}" data-name="${esc(name)}">${k === "shape" ? Shop.crest(Object.assign({}, S.club, { shape: id }), 30) : k === "pattern" ? Shop.crest(Object.assign({}, S.club, { pattern: id }), 30) : Shop.crest(Object.assign({}, S.club, { emblem: id }), 30)}<small>${name}${has(k, id) ? "" : `<em>${COIN}${price}</em>`}</small></button>`).join("")}</div>`;
+      const sw = (which) => `<div class="swatches">${Shop.COLOURS.map(([c, price]) => `<button class="swatch ${S.club[which] === c ? "on" : ""}" data-k="colour" data-which="${which}" data-id="${c}" data-price="${price}" data-name="that colour" style="background:${c}" aria-label="${c}${price && !has("colour", c) ? `, ${price} coins` : ""}">${price && !has("colour", c) ? `<em>${price}</em>` : ""}</button>`).join("")}</div>`;
+      body = `<section class="card club-card"><div class="club-top">${Shop.crest(S.club, 72)}<div><label class="field"><span>Club name</span><input id="cn" maxlength="24" value="${esc(S.club.name)}" placeholder="Your club's name"></label>
+          <label class="field"><span>Short name (3 letters)</span><input id="cs" maxlength="3" value="${esc(S.club.short)}" placeholder="ABC"></label></div></div></section>
+        <h3 class="sub-h">Main colour</h3>${sw("c1")}<h3 class="sub-h">Second colour</h3>${sw("c2")}
+        <h3 class="sub-h">Shape</h3>${opt("shape", Shop.SHAPES, S.club.shape)}<h3 class="sub-h">Pattern</h3>${opt("pattern", Shop.PATTERNS, S.club.pattern)}<h3 class="sub-h">Badge</h3>${opt("emblem", Shop.EMBLEMS, S.club.emblem)}
+        <p class="muted small">The name's free to change. Colours, shapes, patterns and badges with a price are yours for good once bought.</p>`;
+    }
+    view.innerHTML = `
+      <header class="top"><a class="icon-btn back" href="#/you" aria-label="Back">${ICON.back}</a><h1>Shop</h1>${coinPill()}</header>
+      <p class="muted">Earn coins by playing: the value of every piece you take, plus 50 for a win, 30 for a draw and 10 for a loss. Awards, the daily challenge, the league and the cup pay out too.</p>
+      <div class="seg" id="tabs">${[["board", "Boards"], ["pieces", "Pieces"], ["club", "Your club"], ["wins", "Win effects"]].map(([k, t]) => `<button aria-pressed="${tab === k}" data-t="${k}">${t}</button>`).join("")}</div>
+      ${tab === "board" || tab === "pieces" ? `<div class="board-wrap shop-prev"><div id="prev"></div></div>` : ""}
+      ${body}`;
+    if ($("#prev")) { const b = new Board($("#prev"), { coords: false }); b.position(new Position("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3").board); }
+    $("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) location.replace("#/shop/" + b.dataset.t); });
+    view.querySelectorAll(".item").forEach(el => el.addEventListener("click", async () => {
+      const k = el.dataset.k, id = el.dataset.id;
+      const item = (k === "board" ? Shop.BOARDS : k === "pieces" ? Shop.PIECES : Shop.FX).find(x => x.id === id);
+      if (!(await buy(k, id, item.price, item.name))) return;
+      if (k === "board") S.settings.theme = id; else if (k === "pieces") S.settings.pieces = id; else S.settings.fx = id;
+      save(); applyLook(); shop(tab);
+      if (k === "fx") later(150, () => Shop.celebrate(id === "topple" ? "none" : id, [S.club.c1, S.club.c2]));
+    }));
+    if ($("#tryfx")) $("#tryfx").addEventListener("click", () => Shop.celebrate(S.settings.fx === "topple" ? "confetti" : S.settings.fx, [S.club.c1, S.club.c2]));
+    if (tab === "club") {
+      $("#cn").addEventListener("change", e => { S.club.name = e.target.value.trim().slice(0, 24); save(); });
+      $("#cs").addEventListener("change", e => { S.club.short = e.target.value.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase(); save(); shop("club"); });
+      view.querySelectorAll(".opt, .swatch").forEach(el => el.addEventListener("click", async () => {
+        const k = el.dataset.k, id = el.dataset.id;
+        if (!(await buy(k, id, +el.dataset.price, el.dataset.name))) return;
+        if (k === "colour") S.club[el.dataset.which] = id; else S.club[k] = id;
+        save(); shop("club");
+      }));
+    }
+  }
+
+  /* ---------- awards ---------- */
+  function awardsPage() {
+    const got = Rewards.AWARDS.filter(a => S.awards[a.id]).length;
+    view.innerHTML = `
+      <header class="top"><a class="icon-btn back" href="#/you" aria-label="Back">${ICON.back}</a><h1>Awards</h1>${coinPill()}</header>
+      <p class="muted">${got} of ${Rewards.AWARDS.length} so far. Each one pays coins the moment you earn it.</p>
+      <ul class="awards">${Rewards.AWARDS.map(a => `<li class="${S.awards[a.id] ? "got" : ""}"><span class="aw">${MEDAL}</span><span><b>${esc(a.name)}</b><small>${esc(a.desc)}${S.awards[a.id] ? ` Earned ${new Date(S.awards[a.id]).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.` : ""}</small></span><span class="meta">${COIN}${a.coins}</span></li>`).join("")}</ul>`;
+  }
+
+  /* ---------- your mistakes, back as puzzles ---------- */
+  function mistakes() {
+    focusMode(true);
+    const due = Rewards.dueMistakes(S);
+    const open = S.mist.filter(m => !m.fixed), fixed = S.mist.filter(m => m.fixed).length;
+    if (!due.length) {
+      const next = open.slice().sort((a, b) => a.due - b.due)[0];
+      const when = next ? Math.max(1, Math.round((next.due - Date.now()) / 36e5)) : 0;
+      view.innerHTML = `<div class="lhead"><a class="icon-btn" href="#/practice" aria-label="Back to Practice">${ICON.back}</a><h1>Your mistakes<small>${open.length} on the go, ${fixed} fixed</small></h1></div>
+        <section class="card empty"><h2>${open.length ? "All done for now" : S.history.length ? "Nothing to fix yet" : "Play a game first"}</h2>
+        <p class="muted">${open.length ? `The next one comes back in about ${when < 24 ? when + " hour" + (when === 1 ? "" : "s") : Math.round(when / 24) + " day" + (Math.round(when / 24) === 1 ? "" : "s")}. Coming back to them later is what makes them stick.` : S.history.length ? "When a review finds a move that cost you, it turns up here as a puzzle." : "Finish a game against the computer and the moves that cost you will turn up here."}</p>
+        <a class="btn" href="#/play">Play a game</a></section>`;
+      return;
+    }
+    const m = due[0];
+    const TAGS = { "missed-mate": "There was a checkmate on.", "allowed-mate": "That let them set up a checkmate.", hung: "It left a piece where it could be taken.", "missed-free": "There was a free piece to take.", blunder: "It was a big mistake.", mistake: "It cost you.", inaccuracy: "There was something better." };
+    view.innerHTML = `
+      <div class="lhead"><a class="icon-btn" href="#/practice" aria-label="Back to Practice">${ICON.back}</a><h1>Your mistakes<small>${due.length} to do. ${fixed} fixed so far</small></h1></div>
+      ${coachHTML()}
+      <div class="board-wrap" id="bw"><div id="bd"></div></div>
+      <div class="controls" id="ctl"><button class="btn ghost small" data-a="hint">Hint</button><span class="grow"></span><button class="btn ghost small" data-a="skip">Skip</button></div>`;
+    const pos = new Position(m.fen), board = new Board($("#bd"), { flip: m.color === "b", coords: S.settings.coords });
+    let first = true, hints = 0, done = false;
+    board.position(pos.board); board.marks({ check: checkSq(pos) });
+    const ask = `Against ${esc(m.opp || "the computer")} you played <b>${esc(m.san)}</b> here. ${TAGS[m.tag] || ""} Find a better move${m.box ? ` (round ${m.box + 1} of 3)` : ""}.`;
+    say(ask);
+    const ctl = $("#ctl");
+    ctl.addEventListener("click", e => {
+      const a = (e.target.closest("[data-a]") || {}).dataset;
+      if (!a || !a.a) return;
+      if (a.a === "next" || a.a === "skip") { if (a.a === "skip") { m.due = Date.now() + 10 * 6e4; save(); } return mistakes(); }
+      if (a.a === "hint" && !done) {
+        hints++; first = false;
+        const b = pos.find(m.best);
+        if (hints === 1) { board.marks({ hint: [b.from], check: checkSq(pos) }); say(ask, `Try something with your ${NAME[typeOf(pos.board[b.from])]} on ${sqName(b.from)}.`); }
+        else board.marks({ arrows: [[b.from, b.to]], check: checkSq(pos) });
+      }
+    });
+    board.set({
+      movable: sq => !done && pos.board[sq] && colorOf(pos.board[sq]) === pos.turn,
+      targets: sq => unique(pos.moves(sq).map(x => x.to)),
+      onIllegal: (from, to) => say(ask, Coach.whyNot(pos, from, to), "bad"),
+      onMove: async (from, to, dragged) => {
+        const cands = pos.moves(from).filter(x => x.to === to);
+        let mv = cands[0];
+        if (cands.length > 1) { const p = await pickPromo($("#bw"), pos.turn); mv = cands.find(x => typeOf(x.promo) === p); }
+        const u = sqName(mv.from) + sqName(mv.to) + (mv.promo ? typeOf(mv.promo) : "");
+        if (u === m.played && !first) { /* same slip again */ }
+        const r = Rewards.mistakeCheck(pos, u);
+        pos.make(mv); moveSound(pos, mv);
+        board.position(pos.board, dragged ? null : animFor(mv)); board.marks({ last: [mv.from, mv.to], check: checkSq(pos) });
+        if (r.ok) {
+          done = true; Sound.good();
+          const out = Rewards.mistakeResult(m, first);
+          S.counts.fixes++;
+          if (first) earn(5, "mistake fixed");
+          save();
+          say(`${u === m.best ? "That's the one." : "That works too."} ${out === "fixed" ? "Third time right: this one's fixed for good." : out === "later" ? `It'll come back ${m.box === 1 ? "tomorrow" : "in a few days"} to check it's stuck.` : "You got there. It'll come round again in a few minutes."}`, "", "good");
+          ctl.innerHTML = `<span class="grow"></span><button class="btn" data-a="next">Next</button>`;
+          happened({ type: "fix" });
+          return;
+        }
+        Sound.bad(); first = false;
+        say(ask, u === m.played ? "That's what you played in the game. Something else." : "Not that one. Have another look: checks, captures, threats.", "bad");
+        later(1300, () => { pos.undo(); board.position(pos.board, [[mv.to, mv.from]]); board.marks({ check: checkSq(pos) }); });
+      }
+    });
   }
 
   /* ---------- Practice ---------- */
@@ -1007,10 +1509,16 @@
   function practice() {
     const best = S.practice.sq;
     view.innerHTML = `
-      <header class="top"><h1>Practice</h1></header>
+      <header class="top"><h1>Practice</h1>${coinPill()}</header>
+      ${mistakesTile()}
       ${Object.entries(SETS).map(([k, s]) => `<a class="tile" href="#/puzzle/${k}"><span class="ic">${Pieces.svg(s.icon)}</span><span><b>${s.title}</b><small>${{ mate: "Find the move that ends the game.", mate2: "Set it up, let them reply, then finish. The computer defends as well as it can.", win: "Spot the capture that wins points without losing more back." }[k]}</small></span><span class="meta">${(S.practice[k] || []).length}/${s.list.length}</span></a>`).join("")}
       <a class="tile" href="#/squares"><span class="ic">${Pieces.svg("P")}</span><span><b>Find the square</b><small>Twenty squares against the clock.</small></span><span class="meta">${best.off ? best.off.toFixed(1) + "s" : best.on ? best.on.toFixed(1) + "s" : ""}</span></a>
       <p class="muted">Puzzles you've solved stay ticked off. You can go back through them any time.</p>`;
+  }
+
+  function mistakesTile() {
+    const open = S.mist.filter(m => !m.fixed), due = Rewards.dueMistakes(S).length;
+    return `<a class="tile ${due ? "hot" : ""}" href="#/mistakes"><span class="ic">${Pieces.svg("K")}</span><span><b>Your mistakes</b><small>${open.length ? "Slips from your own games, back as puzzles. Get each one right three times, spread over a few days, and it's fixed." : "Once you've finished a game, the moves that cost you come back here as puzzles."}</small></span><span class="meta">${due ? `${due} to do` : open.length ? "All done for now" : ""}</span></a>`;
   }
 
   function puzzle(kind) {
@@ -1066,7 +1574,7 @@
         if (set.mateIn) {
           return mateStep(pos, m, left, dragged, {
             board, say: (t, cls) => say(set.ask, t, cls), good: () => { left--; }, wrong: () => Sound.bad(), setBusy: b => { busy = b; },
-            solved: () => { done = true; Sound.win(); if (!S.practice[kind].includes(idx)) { S.practice[kind].push(idx); save(); } say("Checkmate!", "Solved.", "good"); buttons(); }
+            solved: () => { done = true; Sound.win(); if (!S.practice[kind].includes(idx)) { S.practice[kind].push(idx); S.counts.pz++; save(); } say("Checkmate!", "Solved.", "good"); buttons(); happened({ type: "puzzle", kind }); }
           });
         }
         const res = Coach.checkGoal(pos, m, set.goal);
@@ -1074,8 +1582,9 @@
         board.position(pos.board, dragged ? null : animFor(m)); board.marks({ last: [m.from, m.to], check: checkSq(pos) });
         if (res.ok) {
           done = true; Sound.good();
-          if (!S.practice[kind].includes(idx)) { S.practice[kind].push(idx); save(); }
+          if (!S.practice[kind].includes(idx)) { S.practice[kind].push(idx); S.counts.pz++; save(); }
           say(kind === "mate" ? "Checkmate!" : "That wins material.", "Solved.", "good");
+          happened({ type: "puzzle", kind });
           buttons();
           return;
         }
@@ -1126,6 +1635,7 @@
           const t = (Date.now() - t0) / 1000 + slips * 2, key = labels ? "on" : "off", prev = S.practice.sq[key];
           const rec = !prev || t < prev;
           if (rec) { S.practice.sq[key] = t; save(); Sound.win(); } else Sound.good();
+          happened({ type: "squares", t });
           idle(`${t.toFixed(1)} seconds${slips ? ` (including ${slips * 2}s for ${slips} wrong tap${slips > 1 ? "s" : ""})` : ""}. ${rec ? "That's your best yet." : `Your best is ${prev.toFixed(1)}.`}`);
         } else ask();
       } else { slips++; board.flash(sq, "bad"); Sound.bad(); say(`Tap <b>${sqName(list[k])}</b>`, `That's ${sqName(sq)}. Wrong taps add 2 seconds.`, "bad"); }
@@ -1145,13 +1655,14 @@
     const lvNote = recent.length >= 3 && wins >= 3 && LEVELS[S.level] ? `You're beating ${LEVELS[S.level - 1].name} most games. Time to try ${LEVELS[S.level].name}.`
       : recent.length >= 4 && losses >= 4 && S.level > 1 ? `${LEVELS[S.level - 1].name} is winning most of your games. A few against ${LEVELS[S.level - 2].name} while you work on the points below won't hurt.` : "";
     view.innerHTML = `
-      <header class="top"><h1>You</h1></header>
+      <header class="top"><h1>You</h1>${coinPill()}</header>
       <section class="rank card">
         <div class="rank-ic">${Pieces.svg(RANKS[rk][2])}</div>
         <div><div class="rank-n">${RANKS[rk][1]}</div><div class="rank-r">${R}<small> rating</small></div></div>
         ${next ? `<div class="rank-next"><div class="sk-bar"><i style="width:${Math.round(100 * (R - RANKS[rk][0]) / (next[0] - RANKS[rk][0]))}%"></i></div><small>${next[0] - R} to ${next[1]}</small></div>` : ""}
         <p class="muted">${H.length ? `Estimated from ${H.length} game${H.length > 1 ? "s" : ""} against the computer, on this app's own scale.${H.length < 10 ? " It settles down after about 10 games." : ""}` : "Your rating starts at 400 and moves with every game you finish against the computer."}</p>
       </section>
+      ${youExtras()}
       ${!H.length ? `<section class="card empty"><h2>Your profile builds as you play</h2><p class="muted">Finish a game against the computer and I'll review it: who was ahead, your best and worst moves, and a rating. After a few games you'll see your strengths and what to work on.</p><a class="btn" href="#/play">Play a game</a></section>` : `
       ${H.length >= 2 ? `<h2 class="section-h">Rating</h2><div class="card chart-card"><div id="rc"></div></div>` : ""}
       <h2 class="section-h">Strengths and weak spots</h2>
@@ -1166,7 +1677,7 @@
       <p class="muted">Pick up to three. I'll remind you at the start of each game and check them in every review.</p>
       <div class="goals" id="goals">${GOALS.map(g => { const on = S.goals.includes(g.k), rec = goalRecord(g.k); return `<button class="goal" aria-pressed="${on}" data-g="${g.k}"><span>${g.name}</span>${on && rec.length ? `<span class="dots" aria-label="Last ${rec.length} games: ${rec.filter(Boolean).length} hit">${rec.map(x => `<i class="${x ? "hit" : "miss"}">${x ? "✓" : "✗"}</i>`).join("")}</span>` : ""}</button>`; }).join("")}</div>
       ${H.length ? `<h2 class="section-h">Your games</h2>
-      <ul class="games">${H.slice().reverse().map(h => `<li><a href="#/review/${h.id}"><span class="res ${h.result}">${res[h.result]}</span><span><b>${esc(LEVELS[h.level - 1].name)}</b><small>${date(h.at)}. ${Math.ceil(h.moves.length / 2)} moves${h.reason === "resign" ? ", resigned" : ""}. Rating ${h.r}</small></span><span class="meta">${h.an ? h.an.accuracy + "%" : `<span class="muted">Reviewing</span>`}</span></a></li>`).join("")}</ul>` : ""}`;
+      <ul class="games">${H.slice().reverse().map(h => `<li><a href="#/review/${h.id}"><span class="res ${h.result}">${res[h.result]}</span><span><b>${esc(oppName(h))}</b><small>${h.comp === "league" ? "League. " : h.comp === "cup" ? "Cup. " : ""}${date(h.at)}. ${Math.ceil(h.moves.length / 2)} moves${h.reason === "resign" ? ", resigned" : ""}. Rating ${h.r}</small></span><span class="meta">${h.an ? h.an.accuracy + "%" : `<span class="muted">Reviewing</span>`}</span></a></li>`).join("")}</ul>` : ""}`;
     if ($("#rc")) ratingChart($("#rc"), S.rating.hist.filter(x => H.some(h => h.id === x.id)));
     $("#goals").addEventListener("click", e => {
       const b = e.target.closest("[data-g]"); if (!b) return;
@@ -1180,12 +1691,22 @@
     onLeave(() => { Review.watch = null; });
   }
 
+  function youExtras() {
+    const got = Rewards.AWARDS.filter(a => S.awards[a.id]).length, n = Rewards.streakNow(S), T = S.lg ? S.lg.trophies : [];
+    return `<div class="you-row">
+        <a class="mini-card" href="#/shop">${COIN}<b>${S.coins}</b><small>coins. Shop</small></a>
+        <a class="mini-card" href="#/awards">${MEDAL}<b>${got}/${Rewards.AWARDS.length}</b><small>awards</small></a>
+        <div class="mini-card">${FLAME}<b>${n}</b><small>day streak${S.streak.best > n ? `, best ${S.streak.best}` : ""}</small></div></div>
+      ${S.club.name ? `<a class="tile" href="#/shop/club"><span class="ic">${Shop.crest(S.club, 40)}</span><span><b>${esc(S.club.name)}</b><small>Your club. Change the colours, crest and badge in the shop.</small></span><span class="meta">›</span></a>` : ""}
+      ${T.length ? `<h2 class="section-h">Trophy cabinet</h2><div class="trophies">${T.map(t => `<div class="trophy ${t.kind}">${ICON.league}<small>${t.kind === "cup" ? "Cup" : League.DIVS[t.div]}<br>Season ${t.season}</small></div>`).join("")}</div>` : ""}`;
+  }
+
   /* ---------- reviewing one game ---------- */
   function review(id) {
     const g = S.history.find(h => h.id === id);
     if (!g) return go("#/you");
     focusMode(true);
-    const opp = LEVELS[g.level - 1];
+    const opp = { name: oppName(g) };
     const resTxt = { w: "You won", l: `${opp.name} won`, d: "Draw" }[g.result] + ({ checkmate: " by checkmate", resign: ": you resigned", stalemate: " by stalemate", repetition: " by repetition", fifty: " by the 50-move rule", material: ": not enough pieces to mate" }[g.reason] || "");
     const head = `<div class="lhead"><a class="icon-btn" href="#/you" aria-label="Back">${ICON.back}</a><h1>You against ${esc(opp.name)}<small>${esc(resTxt)}. ${new Date(g.at).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</small></h1></div>`;
     if (!g.an) {
@@ -1300,7 +1821,8 @@
     view.innerHTML = `
       <header class="top"><a class="icon-btn back" href="#/" aria-label="Back">${ICON.back}</a><h1>Settings</h1></header>
       <h2 class="section-h">Board style</h2>
-      <div class="seg" id="th">${[["wood", "Wood"], ["tournament", "Tournament"], ["slate", "Slate"]].map(([k, t]) => `<button aria-pressed="${S.settings.theme === k}" data-t="${k}">${t}</button>`).join("")}</div>
+      <div class="seg owned-seg" id="th">${Shop.BOARDS.filter(b => S.owned.board.includes(b.id)).map(b => `<button aria-pressed="${S.settings.theme === b.id}" data-t="${b.id}">${b.name}</button>`).join("")}</div>
+      <p class="muted small">More boards, piece sets and win effects in the <a href="#/shop">shop</a>.</p>
       <div class="board-wrap" style="width:min(100%,220px);margin-top:14px"><div id="prev"></div></div>
       <h2 class="section-h">Options</h2>
       <label class="switch"><span>Square labels<small>Letters and numbers round the edge of the board.</small></span><input type="checkbox" id="co" ${S.settings.coords ? "checked" : ""}></label>
@@ -1313,7 +1835,7 @@
       <button class="btn ghost" id="reset" style="margin-top:8px">Reset all progress</button>`;
     const b = new Board($("#prev"), { coords: S.settings.coords });
     b.position(new Position(Course.START).board);
-    $("#th").addEventListener("click", e => { const x = e.target.closest("[data-t]"); if (!x) return; S.settings.theme = x.dataset.t; document.body.dataset.theme = x.dataset.t; save(); $("#th").querySelectorAll("button").forEach(y => y.setAttribute("aria-pressed", y === x)); });
+    $("#th").addEventListener("click", e => { const x = e.target.closest("[data-t]"); if (!x) return; S.settings.theme = x.dataset.t; save(); applyLook(); $("#th").querySelectorAll("button").forEach(y => y.setAttribute("aria-pressed", y === x)); });
     $("#co").addEventListener("change", e => { S.settings.coords = e.target.checked; b.set({ coords: e.target.checked }); save(); });
     $("#so").addEventListener("change", e => { S.settings.sound = e.target.checked; save(); if (e.target.checked) Sound.good(); });
     if ($("#upd")) $("#upd").addEventListener("click", () => window.AndroidApp.checkUpdates());

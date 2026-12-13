@@ -2,6 +2,18 @@
 (function (root) {
   "use strict";
   const PATCH = [
+    { v: "0.3", date: "13 December 2026", title: "The league, the cup, coins and the shop",
+      sum: "A proper reason to keep playing: a four-division league with promotion and relegation, a knockout cup with penalty shootouts, coins for every game, a shop to spend them in, awards, a daily challenge, and your own mistakes coming back as puzzles.",
+      major: ["New: the league. Four divisions of ten, from League Two up to the Premier League, with 39 computer players who each have a name, a rating and a style (attackers, grabbers, solid types). Everyone plays everyone twice, once with White (home) and once with Black (away). 3 points for a win, 1 for a draw. The top two go up and the bottom two go down. The other results are worked out from the players' ratings, so the table moves every matchday.",
+        "New: the cup. Sixteen players from your division and the ones either side, one game a round. A draw goes to penalties: five checkmate-in-one puzzles each, then sudden death.",
+        "New: coins. Every piece you take is worth its value (pawn 1, knight or bishop 3, rook 5, queen 9), plus 50 for a win, 30 for a draw and 10 for a loss. Awards, the daily challenge, cup ties and end-of-season prize money pay out on top.",
+        "New: the shop. Eight new board styles, six piece sets (including 8-bit pixel pieces and neon), win effects (confetti, king topple, coin shower, fireworks), and your club: its name, colours, crest shape, pattern and badge, shown in the league table and in your games.",
+        "New: your mistakes as puzzles. When a review finds a move that cost you, the position comes back in Practice. Find a better move three times, spread over a few days, and it's fixed."],
+      minor: ["New: 34 awards, each worth coins, from your first checkmate to winning the cup.", "New: a daily challenge on the Learn page, with a streak. Every 7th day in a row pays 100 more.",
+        "New: the League tab. The pieces guide and rules have moved to the bottom of the Learn page.",
+        "Change: league and cup games have no takebacks, so the results count. The blunder warning and hints still work if you've got them switched on.",
+        "Change: the You tab shows your coins, awards, streak, club and trophy cabinet."],
+      small: ["Change: the computer can now play at any rating, not just the four levels, and the league players each have a style.", "Note: resigning before move 10 earns the coins for your captures only."] },
     { v: "0.2", date: "8 December 2026", title: "Mate watch, game reviews and your profile",
       sum: "Games now come with Mate watch, which counts how close each side is to a forced checkmate. Every finished game gets a review with a graph, and the new You tab builds a profile from your games: a rating, your strengths and weak spots, what to work on, and goals you can set.",
       major: ["New: Mate watch. On your turn it counts how many moves you'd need to force checkmate, and how close they are to mating you, up to 3 moves deep. Tap Show for the first move, then the whole line. It also tells you when their move changes things.",

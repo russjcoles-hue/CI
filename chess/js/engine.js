@@ -495,23 +495,52 @@
     { id: 4, name: "Vera", blurb: "Thinks a few moves ahead. A proper game.", depth: 3, noise: 8 }
   ];
 
+  /* a computer player of any strength on this app's rating scale (Pip is about 350, Vera about 1250), with a style:
+     "attacker" likes checks, "grabber" likes captures, "solid" likes castling and keeps the queen back early on.
+     The style only picks between moves it thinks are about as good, so it doesn't change how strong it is. */
+  function levelFor(r, style) {
+    const t = (a, b, x) => Math.max(0, Math.min(1, (x - a) / (b - a)));
+    let L;
+    if (r <= 450) L = { depth: 0, mate: 0.3 + 0.4 * t(200, 450, r), free: 0.2 + 0.4 * t(200, 450, r) };
+    else if (r <= 750) L = { depth: 1, noise: Math.round(200 - 110 * t(450, 750, r)) };
+    else if (r <= 1050) L = { depth: 2, noise: Math.round(60 - 40 * t(750, 1050, r)) };
+    else L = { depth: 3, noise: Math.round(15 - 11 * t(1050, 1400, r)) };
+    L.style = style || null;
+    return L;
+  }
+
+  function styleWeight(pos, m, style) {
+    if (!style) return 1;
+    if (style === "grabber") return m.captured ? 3 : 1;
+    if (style === "attacker") { pos.make(m, true); const c = pos.inCheck(); pos.undo(); return c ? 3 : m.captured ? 1.5 : 1; }
+    if (style === "solid") return m.castle ? 4 : (typeOf(m.piece) === "q" && pos.full <= 10) ? 0.4 : (typeOf(m.piece) === "k" && pos.full <= 20) ? 0.5 : 1;
+    return 1;
+  }
+  function pickWeighted(pos, list, style, rand) {
+    if (!style) return list[Math.floor(rand() * list.length)];
+    const w = list.map(m => styleWeight(pos, m, style)), sum = w.reduce((a, b) => a + b, 0);
+    let x = rand() * sum;
+    for (let i = 0; i < list.length; i++) { x -= w[i]; if (x <= 0) return list[i]; }
+    return list[list.length - 1];
+  }
+
   function computerMove(pos, level, rand) {
     rand = rand || Math.random;
-    const L = LEVELS.find(l => l.id === level) || LEVELS[0];
+    const L = typeof level === "object" && level ? level : (LEVELS.find(l => l.id === level) || LEVELS[0]);
     const legal = pos.moves();
     if (!legal.length) return null;
     if (L.depth === 0) {
       const mate = hasMateInOne(pos);
-      if (mate && rand() < 0.5) return mate;
+      if (mate && rand() < (L.mate === undefined ? 0.5 : L.mate)) return mate;
       const free = bestCaptureGain(pos);
-      if (free.move && free.gain >= 1 && rand() < 0.35) return free.move;
-      return legal[Math.floor(rand() * legal.length)];
+      if (free.move && free.gain >= 1 && rand() < (L.free === undefined ? 0.35 : L.free)) return free.move;
+      return pickWeighted(pos, legal, L.style, rand);
     }
     const scored = scoreMoves(pos, L.depth);
     const top = scored[0].v;
     if (top > MATE / 2) return scored[0].m; // always finish a mate it can see
     const pool = scored.filter(x => x.v >= top - L.noise);
-    return pool[Math.floor(rand() * pool.length)].m;
+    return pickWeighted(pos, pool.map(x => x.m), L.style, rand);
   }
 
   /* a suggested move for the player, with a reason in plain English */
@@ -723,7 +752,7 @@
   }
 
   const Chess = { Position, START, FILES, VALUE, NAME, sqName, sqIdx, fileOf, rankOf, colorOf, typeOf, other, lightSquare,
-    describe, hanging, bestCaptureGain, danger, hasMateInOne, evaluate, scoreMoves, computerMove, hint, LEVELS,
+    describe, hanging, bestCaptureGain, danger, hasMateInOne, evaluate, scoreMoves, computerMove, levelFor, hint, LEVELS,
     hasAnyMove, findMate, mateThreat, defendMate, winPct, analyseGame, MATE };
   if (typeof module !== "undefined" && module.exports) module.exports = Chess; else root.Chess = Chess;
 })(typeof window !== "undefined" ? window : this);
