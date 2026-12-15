@@ -462,3 +462,41 @@ body[data-theme="walnut"] .sq.d, body[data-theme="walnut"] .sq.l { background-im
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 .owned-seg { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
 .owned-seg button { padding: 10px 4px; font-size: 14.5px; }
+
+/* v0.4: the other side's last move, the checkmated king, capture effects, the taken-pieces bars, whose turn it is */
+.sq.last::after { background: rgba(217, 174, 74, .5); }
+.sq.theirs:not(.hl):not(.sel):not(.good):not(.bad):not(.check):not(.mate)::after { background: rgba(58, 150, 255, .5); box-shadow: inset 0 0 0 3px rgba(22, 96, 214, .9); }
+.pi.landed { animation: landed 1s .12s; }
+@keyframes landed { 0%, 100% { filter: none; } 35% { filter: drop-shadow(0 0 7px #4AA3FF) brightness(1.3); } }
+.sq.mate::after { background: #D8231C; box-shadow: inset 0 0 0 4px #7A0B07; }
+.pi.mated { animation: mated .5s 3; z-index: 4; }
+.pi.mated .pc * { fill: #FF3B30 !important; stroke: #4A0603 !important; }
+.pi.mated .pc .d { fill: none !important; stroke: #4A0603 !important; }
+.pi.mated .pc { filter: drop-shadow(0 0 6px rgba(255, 40, 30, .9)); }
+@keyframes mated { 0%, 100% { translate: 0 0; } 25% { translate: -6% 0; } 75% { translate: 6% 0; } }
+.cap-fx { position: absolute; width: 12.5%; height: 12.5%; pointer-events: none; z-index: 6; }
+.cap-fx .ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #FFD66B; animation: cap-ring .55s ease-out forwards; }
+.cap-fx.big .ring { border-width: 5px; border-color: #FF8A3D; }
+@keyframes cap-ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
+.cap-fx .sp { position: absolute; left: 50%; top: 50%; width: 14%; height: 14%; margin: -7%; border-radius: 50%; background: #FFD66B; animation: cap-sp .6s ease-out forwards; }
+.cap-fx.big .sp { background: #FF8A3D; width: 18%; height: 18%; }
+@keyframes cap-sp { from { transform: rotate(var(--a)) translateX(0); opacity: 1; } to { transform: rotate(var(--a)) translateX(520%) scale(.3); opacity: 0; } }
+.cap-fx .ghost { position: absolute; inset: 0; display: grid; place-items: center; animation: cap-ghost .8s ease-in forwards; }
+@keyframes cap-ghost { 0% { transform: scale(1.1) rotate(0); opacity: .95; } 100% { transform: translateY(-150%) scale(.35) rotate(260deg); opacity: 0; } }
+.cap-fx .plus { position: absolute; left: 50%; top: -20%; font: 700 20px/1 var(--sans); color: #FFD66B; text-shadow: 0 1px 0 #3B2A1C, 0 2px 6px rgba(0,0,0,.7); white-space: nowrap; animation: cap-plus 1.15s ease-out forwards; }
+@keyframes cap-plus { 0% { opacity: 0; transform: translate(-50%, 40%) scale(.6); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -170%) scale(1); } }
+.board-wrap.shake { animation: bd-shake .32s; }
+@keyframes bd-shake { 0%, 100% { transform: none; } 20% { transform: translate(-4px, 2px) rotate(-.6deg); } 50% { transform: translate(4px, -2px) rotate(.6deg); } 80% { transform: translate(-2px, 1px); } }
+.bd-banner { position: absolute; left: 50%; top: 50%; z-index: 7; pointer-events: none; padding: 8px 22px; border-radius: 999px; font: 400 30px/1.1 var(--serif, serif); color: #fff; background: rgba(22, 96, 214, .94); box-shadow: 0 6px 18px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.35); white-space: nowrap; animation: bd-banner 1.3s ease-out forwards; }
+.bd-banner.mate { background: rgba(200, 30, 24, .96); font-size: 38px; animation-duration: 2.6s; }
+@keyframes bd-banner { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); } 14% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); } 24%, 78% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -90%) scale(1); } }
+.player { padding: 4px 8px; border-radius: 10px; border: 1px solid transparent; transition: background .2s, border-color .2s; }
+.player.turn { background: rgba(255, 255, 255, .07); border-color: rgba(240, 201, 106, .6); }
+.player.turn > b::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #F0C96A; box-shadow: 0 0 0 3px rgba(240, 201, 106, .25); vertical-align: 1px; }
+.player .caps { min-height: 32px; padding: 3px 10px 3px 8px; border-radius: 9px; box-shadow: inset 0 1px 3px rgba(0,0,0,.4); }
+.player .caps.on-light { background: #F4EEE0; }
+.player .caps.on-dark { background: #14110D; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1px 3px rgba(0,0,0,.6); }
+.player .caps .pc { width: 25px; height: 25px; margin-right: -5px; }
+.player .caps.bump { animation: caps-bump .45s; }
+@keyframes caps-bump { 0%, 100% { transform: none; } 40% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .pi.mated, .pi.landed, .player .caps.bump, .board-wrap.shake { animation: none; } }

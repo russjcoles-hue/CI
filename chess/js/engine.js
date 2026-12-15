@@ -489,13 +489,13 @@
 
   // the computer's levels: how far it looks ahead and how sloppy it is
   const LEVELS = [
-    { id: 1, name: "Pip", blurb: "Just learning. Mostly random moves, but takes free pieces now and then.", depth: 0 },
-    { id: 2, name: "Maud", blurb: "Grabs what's on offer and doesn't look much further.", depth: 1, noise: 150 },
-    { id: 3, name: "Rex", blurb: "Looks a move ahead for you. Leave a piece hanging and he'll take it.", depth: 2, noise: 25 },
-    { id: 4, name: "Vera", blurb: "Thinks a few moves ahead. A proper game.", depth: 3, noise: 8 }
+    { id: 1, name: "Scooby-Doo", blurb: "Just learning. Mostly random moves, but takes free pieces now and then.", depth: 0 },
+    { id: 2, name: "Shrek", blurb: "Grabs what's on offer and doesn't look much further.", depth: 1, noise: 150 },
+    { id: 3, name: "James Bond", blurb: "Looks a move ahead for you. Leave a piece hanging and he'll take it.", depth: 2, noise: 25 },
+    { id: 4, name: "Mr Spock", blurb: "Thinks a few moves ahead. A proper game.", depth: 3, noise: 8 }
   ];
 
-  /* a computer player of any strength on this app's rating scale (Pip is about 350, Vera about 1250), with a style:
+  /* a computer player of any strength on this app's rating scale (level 1 is about 350, level 4 about 1250), with a style:
      "attacker" likes checks, "grabber" likes captures, "solid" likes castling and keeps the queen back early on.
      The style only picks between moves it thinks are about as good, so it doesn't change how strong it is. */
   function levelFor(r, style) {

@@ -270,8 +270,8 @@
       ], outro: "Count to mate, both ways. It's how you start finding wins, and spotting trouble before it lands." },
       { id: "graduation", title: "Ready for a real game", blurb: "What next.", steps: [
         { t: "talk", fen: START, say: "That's everything you need for a full game: how every piece moves, check and checkmate, castling, the odd rules, and a few habits that win games." },
-        { t: "talk", fen: START, say: "Head to <b>Play</b> and start against Pip, the easiest opponent. Keep the coach helpers on: I'll warn you before you hang a piece and tell you when something's under attack." },
-        { t: "talk", fen: START, say: "When Pip's easy, move up a level. And keep coming back to <b>Practice</b> for puzzles. Good luck." }
+        { t: "talk", fen: START, say: "Head to <b>Play</b> and start against Scooby-Doo, the easiest opponent. Keep the coach helpers on: I'll warn you before you hang a piece and tell you when something's under attack." },
+        { t: "talk", fen: START, say: "When Scooby's easy, move up a level. And keep coming back to <b>Practice</b> for puzzles. Good luck." }
       ], outro: "Course complete. Time to play." }
     ] }
   ];

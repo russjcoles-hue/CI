@@ -16,7 +16,7 @@
     history: [], rating: { r: 400, hist: [] }, goals: [],
     // v0.3: coins and the shop, your club, awards, the daily challenge, your mistakes, the league and the cup
     coins: 0, earned: 0, coinLog: [], owned: owned0(), club: Shop.CLUB(), counts: Rewards.COUNTS(), awards: {}, daily: null, streak: { n: 0, best: 0, last: "" },
-    mist: [], lg: null, cup: null, match: null });
+    mist: [], lg: null, cup: null, cups: {}, match: null });
   const S = (() => {
     try {
       const d = JSON.parse(localStorage.getItem(KEY) || "null");
@@ -896,10 +896,29 @@
     const wrap = $("#bw");
     const board = new Board($("#bd"), { flip: me === "b", coords: S.settings.coords, dots: S.helpers.dots });
     const uci = m => sqName(m.from) + sqName(m.to) + (m.promo ? typeOf(m.promo) : "");
+    /* a little show when something's taken: a ring, sparks, the piece spinning away, and the coins if it was yours */
+    function captureFx(m, mine) {
+      if (Board.still) return;
+      const [row, col] = board.rc(m.to), val = VALUE[typeOf(m.captured)] || 0, big = val >= 5;
+      const el = document.createElement("div");
+      el.className = "cap-fx" + (big ? " big" : "") + (mine ? " mine" : "");
+      el.style.left = col * 12.5 + "%"; el.style.top = row * 12.5 + "%";
+      el.innerHTML = `<i class="ring"></i>${Array.from({ length: big ? 12 : 8 }, (_, i) => `<i class="sp" style="--a:${i * (big ? 30 : 45)}deg"></i>`).join("")}<span class="ghost">${Pieces.svg(m.captured)}</span>${mine && val ? `<b class="plus">+${val}</b>` : ""}`;
+      wrap.appendChild(el); setTimeout(() => el.remove(), 1200);
+      if (big) { wrap.classList.remove("shake"); void wrap.offsetWidth; wrap.classList.add("shake"); }
+      const tray = $(mine ? "#pb .caps" : "#pt .caps"); if (tray) tray.classList.add("bump");
+    }
+    function banner(text, cls) {
+      if (Board.still) return;
+      wrap.querySelectorAll(".bd-banner").forEach(x => x.remove());
+      const el = document.createElement("div"); el.className = "bd-banner " + cls; el.textContent = text;
+      wrap.appendChild(el); setTimeout(() => el.remove(), cls === "mate" ? 2600 : 1300);
+    }
     const capsOf = color => list.filter(x => x.by === color && x.cap).map(x => x.cap);
     function strips(thinking) {
       const adv = pos.material(me) - pos.material(them);
-      const strip = (color, name, extra) => `<b>${name}</b><span class="caps">${capsOf(color).sort((a, b) => VALUE[typeOf(b)] - VALUE[typeOf(a)]).map(p => Pieces.svg(p)).join("")}</span>${extra}`;
+      $("#pt").classList.toggle("turn", !over && pos.turn === them); $("#pb").classList.toggle("turn", !over && pos.turn === me);
+      const strip = (color, name, extra) => `<b>${name}</b><span class="caps ${color === "w" ? "on-light" : "on-dark"}" aria-label="Pieces taken">${capsOf(color).sort((a, b) => VALUE[typeOf(b)] - VALUE[typeOf(a)]).map(p => Pieces.svg(p)).join("")}</span>${extra}`;
       $("#pt").innerHTML = strip(them, comp ? `${Shop.badge(P.name, P.hue, 22)} ${esc(P.name)} <small class="muted">${G.oppR}</small>` : esc(opp.name), thinking ? `<span class="think">thinking…</span>` : adv < 0 ? `<span class="adv">+${-adv}</span>` : "");
       $("#pb").innerHTML = strip(me, `${S.club.name ? Shop.crest(S.club, 18) + " " : ""}${esc(S.club.name || "You")} <small class="muted">${S.rating.r}</small>`, adv > 0 ? `<span class="adv">+${adv}</span>` : "");
     }
@@ -907,14 +926,18 @@
       $("#ml").innerHTML = list.length ? list.map((x, i) => `<div><span class="n">${i % 2 === 0 ? (i / 2 + 1) + "." : ""}</span><span>${x.by === me ? "You" : esc(opp.name)}: ${esc(x.text)} <span class="s">${esc(x.san)}</span></span></div>`).join("") : `<div><span></span><span class="muted">No moves yet. ${me === "w" ? "You're White, so you go first." : "You're Black, so " + esc(opp.name) + " goes first."}</span></div>`;
       $("#ml").scrollTop = 1e6;
     }
-    const lastMarks = extra => { const h = pos.hist[pos.hist.length - 1]; return Object.assign({ last: h ? [h.m.from, h.m.to] : [], check: checkSq(pos) }, extra || {}); };
+    const lastMarks = extra => { const h = pos.hist[pos.hist.length - 1], mated = !!over && over.reason === "checkmate";
+      return Object.assign({ last: h ? [h.m.from, h.m.to] : [], theirs: h && pos.turn === me ? [h.m.from, h.m.to] : [], check: mated ? null : checkSq(pos), mate: mated ? pos.kingSq(pos.turn) : null }, extra || {}); };
     function draw(anim) { board.position(pos.board, anim); board.marks(lastMarks()); strips(busy); moveList(); }
     function persist() { G.moves = pos.hist.map(h => uci(h.m)); save(); }
 
     function commit(m, dragged) {
       list.push({ by: pos.turn, san: pos.san(m), text: Chess.describe(pos, m), cap: m.captured });
+      const by = pos.turn;
       pos.make(m); moveSound(pos, m); hints = 0;
       persist(); draw(dragged ? null : animFor(m));
+      if (m.captured) captureFx(m, by === me);
+      if (pos.inCheck() && !pos.status()) banner("Check!", "check");
     }
 
     // Mate watch: on your turn, count your forced mate and their mate threat (what they'd do if you passed)
@@ -998,7 +1021,7 @@
       earn(coins.total, "coins from the game", true);
       let note = "";
       if (comp === "league") note = leagueResult(G, result);
-      if (comp === "cup") note = result === "d" ? cupDrawn(G) : cupResult(result === "w" ? League.ME : G.opp, "game");
+      if (comp === "cup") note = result === "d" ? cupDrawn(G) : cupResult(result === "w" ? League.ME : G.opp, "game", G.cupKey);
       happened({ type: "game", sum });
       if (result === "w") { Sound.win(); later(250, () => { if (S.settings.fx === "topple") topple(); else Shop.celebrate(S.settings.fx, [S.club.c1, S.club.c2]); }); } else if (result === "l") Sound.bad();
       const coinTxt = `<span class="coin-line">${COIN} <b>+${coins.total}</b> coins: ${coins.caps ? `${coins.caps} for the pieces you took` : "no captures"}${coins.res ? `, ${coins.res} for the ${result === "w" ? "win" : result === "d" ? "draw" : "game"}` : ""}.</span>`;
@@ -1014,6 +1037,8 @@
       const st = pos.status();
       if (!st) return false;
       over = st;
+      board.marks(lastMarks()); strips(false);
+      if (st.reason === "checkmate") banner("Checkmate!", "mate");
       const result = st.winner === me ? "w" : st.winner === them ? "l" : "d";
       const F = finish(result, st.reason), gid = F.gid;
       const why = { checkmate: "Checkmate.", stalemate: "Stalemate: no legal moves, but not in check.", repetition: "The same position came up three times.", fifty: "Fifty moves each with no capture or pawn move.", material: "Neither side has enough pieces left to checkmate." }[st.reason];
@@ -1024,7 +1049,7 @@
           const pensDue = comp === "cup" && S.pens;
           const choice = await sheet(title, `${why} ${F.note}<br>${F.coinTxt}`,
             [...(pensDue ? [{ label: "Take the penalties", value: "pens" }] : []), { label: "Review the game", value: "review", ghost: !!pensDue }, { label: comp === "cup" && !pensDue ? "The cup" : "League table", value: "table", ghost: true }]);
-          if (choice === "pens") go("#/pens"); else if (choice === "review") go("#/review/" + gid); else go(comp === "cup" && !pensDue ? "#/cup" : "#/league");
+          if (choice === "pens") go("#/pens"); else if (choice === "review") go("#/review/" + gid); else go(comp === "cup" && !pensDue ? "#/cup/" + (G.cupKey || "cup") : "#/league");
           return;
         }
         const nextLv = LEVELS[G.level];
@@ -1135,7 +1160,7 @@
   const STYLE = { attacker: "Attacker: loves a check", grabber: "Grabber: takes anything going", solid: "Solid: castles early, hard to break down", "": "All-rounder" };
   const score = r => r === "w" ? "1–0" : r === "b" ? "0–1" : "½–½";
   function matchLabel(G) {
-    if (G.comp === "cup") return `The cup, ${League.CUP_ROUNDS[G.round].toLowerCase()}`;
+    if (G.comp === "cup") return `${League.cupName(G.cupKey)}, ${League.roundName(G.cupKey, G.round).toLowerCase()}`;
     const d = S.lg ? League.myDiv(S.lg) : 3;
     return `${League.DIVS[d]}, matchday ${G.md + 1} of 18`;
   }
@@ -1144,7 +1169,8 @@
     if (!S.lg) return null;
     if (S.match) return { kind: "carry", opp: S.match.opp, color: S.match.color, label: matchLabel(S.match) };
     if (S.pens) return { kind: "pens", opp: S.pens.opp, label: "Cup penalties" };
-    if (League.cupDue(S.lg, S.cup)) { const t = League.cupTie(S.cup); return { kind: "cup", opp: t[0] === ME ? t[1] : t[0], color: t[0] === ME ? "w" : "b", label: `The cup, ${League.CUP_ROUNDS[S.cup.round].toLowerCase()}` }; }
+    ensureCups();
+    for (const c of allCups()) if (League.cupDue(S.lg, c)) { const t = League.cupTie(c), key = c.key || "cup"; return { kind: "cup", cupKey: key, opp: t[0] === ME ? t[1] : t[0], color: t[0] === ME ? "w" : "b", label: `${League.cupName(key)}, ${League.roundName(key, c.round).toLowerCase()}` }; }
     const f = League.myFixture(S.lg);
     return f ? { kind: "league", opp: f.opp, color: f.color, label: `${League.DIVS[f.div]}, matchday ${f.md + 1} of 18` } : null;
   }
@@ -1153,7 +1179,7 @@
     if (!n) return;
     if (n.kind === "carry") return go("#/match");
     if (n.kind === "pens") return go("#/pens");
-    S.match = n.kind === "cup" ? { comp: "cup", season: S.cup.season, round: S.cup.round, opp: n.opp, oppR: S.lg.ratings[n.opp], color: n.color, start: Course.START, moves: [] }
+    S.match = n.kind === "cup" ? { comp: "cup", cupKey: n.cupKey, season: cupBy(n.cupKey).season, round: cupBy(n.cupKey).round, opp: n.opp, oppR: S.lg.ratings[n.opp], color: n.color, start: Course.START, moves: [] }
       : { comp: "league", season: S.lg.season, md: S.lg.md, opp: n.opp, oppR: S.lg.ratings[n.opp], color: n.color, start: Course.START, moves: [] };
     save(); go("#/match");
   }
@@ -1162,7 +1188,7 @@
     if (!lg || G.season !== lg.season || G.md !== lg.md) return "";
     const white = result === "d" ? "d" : (result === "w") === (G.color === "w") ? "w" : "b";
     const done = League.playMatchday(lg, white, S.rating.r);
-    League.cupCatchUp(lg, S.cup, S.rating.r);
+    allCups().forEach(c => League.cupCatchUp(lg, c, S.rating.r));
     if (done) return seasonEnd();
     const d = League.myDiv(lg), t = League.table(lg, d, S.rating.r), mine = t.find(r => r.id === ME);
     save();
@@ -1172,25 +1198,37 @@
     const sum = League.endSeason(S.lg, S.rating.r);
     const prize = { champion: 500, up: 250, stay: 75, down: 25 }[sum.out] + (sum.pos === 1 && sum.out === "up" ? 150 : 0);
     S.lastSeason = Object.assign(sum, { prize, seen: false });
-    S.cup = League.newCup(S.lg);
+    S.cup = League.newCup(S.lg); S.cups = {}; ensureCups();
     earn(prize, "end of season prize money");
     awards(); save();
     const what = { champion: "Champions of the Premier League!", up: sum.pos === 1 ? "Champions, and promoted!" : "Promoted!", stay: "You stay up.", down: "Relegated, but you'll bounce back." }[sum.out];
     return `That's the season over: you finished ${ord(sum.pos)} in ${sum.divName}. ${what}`;
   }
   function cupDrawn(G) {
-    S.pens = { opp: G.opp, oppR: G.oppR, season: G.season, round: G.round, me: [], them: [], used: [] };
+    S.pens = { opp: G.opp, oppR: G.oppR, cupKey: G.cupKey, season: G.season, round: G.round, me: [], them: [], used: [] };
     save();
     return "It's a draw, so it goes to penalties: five checkmate-in-one puzzles each, and they take theirs too.";
   }
-  function cupResult(win, how) {
-    const cup = S.cup;
+  const allCups = () => [S.cup].concat(Object.values(S.cups || {})).filter(Boolean);
+  const cupBy = key => !key || key === "cup" ? S.cup : (S.cups || {})[key];
+  /* the two newer cups, made for this season if they're not there yet (saves from before they existed) */
+  function ensureCups() { if (!S.lg) return; S.cups = S.cups || {}; ["shield", "giants"].forEach(k => { if (!S.cups[k] || S.cups[k].season !== S.lg.season) S.cups[k] = League.newCup(S.lg, k); }); }
+  function cupResult(win, how, key) {
+    const cup = cupBy(key), spec = League.CUPS[key || "cup"], nm = spec.name.replace(/^The/, "the");
     if (!cup || !cup.alive) return "";
     League.playCupRound(S.lg, cup, { win, how }, S.rating.r);
-    if (win === ME) { S.counts.cupTies++; if (how === "pens") S.counts.pens++; earn(40, "cup tie won"); }
-    if (cup.winner === ME) earn(300, "cup winners");
+    if (win === ME) { S.counts.cupTies++; if (how === "pens") S.counts.pens++; earn(spec.tie, "cup tie won"); }
+    if (cup.winner === ME) earn(spec.win, spec.name.replace(/^The /, "") + " winners");
     awards(); save();
-    return win === ME ? (cup.winner === ME ? "You've won the cup!" : `You're through to the ${League.CUP_ROUNDS[cup.round].toLowerCase()}.`) : "You're out of the cup.";
+    return win === ME ? (cup.winner === ME ? `You've won ${nm}!` : `You're through to the ${League.roundName(key, cup.round).toLowerCase()}.`) : `You're out of ${nm}.`;
+  }
+  function cupTiles() {
+    const lg = S.lg;
+    return allCups().map(c => {
+      const key = c.key || "cup", spec = League.CUPS[key];
+      const st = c.winner ? `Won by ${esc(pName(c.winner))}.` : c.alive ? `You're in the ${League.roundName(key, c.round).toLowerCase()}${League.cupDue(lg, c) ? ", and it's next" : `, after matchday ${spec.after[c.round]}`}.` : `You're out. ${League.roundName(key, c.round) || "Final"} next.`;
+      return `<a class="tile" href="#/cup/${key}"><span class="ic">${ICON.league}</span><span><b>${spec.name}</b><small>${st}</small></span><span class="meta">›</span></a>`;
+    }).join("");
   }
 
   function playerSheet(id) {
@@ -1237,7 +1275,7 @@
       ${lastRes.length ? `<h2 class="section-h">Matchday ${lastMd + 1} results</h2><ul class="results">${lastRes.map(x => `<li class="${x.w === ME || x.b === ME ? "me" : ""}"><span>${esc(pName(x.w))}</span><b>${score(x.r)}</b><span>${esc(pName(x.b))}</span></li>`).join("")}</ul>` : ""}
       <h2 class="section-h">Your fixtures</h2>
       <ul class="fixtures">${mine.map(x => `<li class="${x.md === lg.md ? "next" : ""}" data-p="${x.opp}"><span class="md">${x.md + 1}</span><span>${pMark(x.opp, 20)} ${esc(pName(x.opp))}<small>${x.col === "w" ? "White, home" : "Black, away"}</small></span><span class="res ${x.r ? (x.r === "d" ? "d" : (x.r === "w") === (x.col === "w") ? "w" : "l") : ""}">${x.r ? (x.r === "d" ? "D" : (x.r === "w") === (x.col === "w") ? "W" : "L") : x.md === lg.md ? "Next" : ""}</span></li>`).join("")}</ul>
-      <a class="tile" href="#/cup"><span class="ic">${ICON.league}</span><span><b>The cup</b><small>${!cup ? "" : cup.winner ? `Won by ${esc(pName(cup.winner))}.` : cup.alive ? `You're in the ${League.CUP_ROUNDS[cup.round].toLowerCase()}${League.cupDue(lg, cup) ? ", and it's next" : `, after matchday ${League.CUP_AFTER[cup.round]}`}.` : `You're out. ${League.CUP_ROUNDS[cup.round] || "Final"} next.`}</small></span><span class="meta">›</span></a>
+      ${cupTiles()}
       ${lg.hist.length ? `<h2 class="section-h">Your seasons</h2><ul class="seasons">${lg.hist.slice().reverse().map(h => `<li><span>Season ${h.season}</span><span>${League.DIVS[h.div]}: ${ord(h.pos)}, ${h.pts} pts</span><span class="out ${h.out}">${{ champion: "Champions", up: "Promoted", stay: "", down: "Relegated" }[h.out]}</span></li>`).join("")}</ul>` : ""}
       <p class="muted small">Everyone plays everyone twice, once with White and once with Black. A win's 3 points, a draw 1. Your games are real; the others are worked out from the players' ratings. No takebacks in league or cup games, but the blunder warning and hints still work if you've got them switched on.</p>`;
     if ($("#seen")) $("#seen").addEventListener("click", () => { S.lastSeason.seen = true; save(); league(); });
@@ -1255,7 +1293,7 @@
         <div class="k">Four divisions, ten players each</div><h2>Join the league</h2>
         <p>You start in League Two with nine computer players, each with a name, a rating and a style of their own. Everyone plays everyone twice: once with White (home) and once with Black (away). That's 18 games a season.</p>
         <p>A win's 3 points, a draw 1, a loss 0. Finish in the top two and you go up a division; the bottom two go down. Work your way up to the Premier League, where the best players are.</p>
-        <p>There's a cup as well: a knockout, one game a round, and if it's a draw you go to penalties, which are checkmate-in-one puzzles.</p>
+        <p>There are three cups as well: knockouts, one game a round, and if it's a draw you go to penalties, which are checkmate-in-one puzzles.</p>
         <p>Every game pays coins: the value of each piece you take, plus 50 for a win, 30 for a draw and 10 for a loss.</p>
         <label class="field"><span>Your club's name</span><input id="cn" maxlength="24" placeholder="For example: Somerset Knights" value="${esc(S.club.name)}"></label>
         <p class="muted small">You can change it, and your colours and crest, in the shop.</p>
@@ -1266,21 +1304,24 @@
       S.club.name = nm || "You";
       S.club.short = (nm || "YOU").replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() || "YOU";
       S.lg = League.newWorld(Date.now() % 1e9);
-      S.cup = League.newCup(S.lg);
+      S.cup = League.newCup(S.lg); S.cups = {}; ensureCups();
       save(); league();
     });
   }
 
   /* ---------- the cup ---------- */
-  function cup() {
+  function cup(arg) {
     if (!S.lg || !S.cup) return go("#/league");
-    const c = S.cup, lg = S.lg;
+    ensureCups();
+    const key = League.CUPS[arg] ? arg : "cup", c = cupBy(key), lg = S.lg, spec = League.CUPS[key], nm = spec.name.replace(/^The/, "the"), rn = k => League.roundName(key, k);
     const tie = (a, b, r) => `<li class="${a === ME || b === ME ? "me" : ""}"><span class="${r && r.win === a ? "won" : ""}">${pMark(a, 18)} ${esc(pName(a))}</span><span class="v">${r ? (r.how === "pens" ? "pens" : "v") : "v"}</span><span class="${r && r.win === b ? "won" : ""}">${esc(pName(b))} ${pMark(b, 18)}</span></li>`;
     view.innerHTML = `
-      <div class="lhead"><a class="icon-btn" href="#/league" aria-label="Back to the league">${ICON.back}</a><h1>The cup<small>Season ${c.season}. One game a round; a draw goes to penalties.</small></h1></div>
-      <section class="card">${c.winner ? `<h2>${c.winner === ME ? "You won the cup!" : `${esc(pName(c.winner))} won the cup`}</h2>` : c.alive ? `<h2>You're in the ${League.CUP_ROUNDS[c.round].toLowerCase()}</h2><p>${League.cupDue(lg, c) ? "It's your next game." : `It comes up after league matchday ${League.CUP_AFTER[c.round]}.`} Each round you win pays 40 coins, and winning the cup pays 300.</p>` : `<h2>You're out</h2><p>The rest of the cup carries on as the league goes.</p>`}</section>
-      ${c.ties.length ? `<h2 class="section-h">${League.CUP_ROUNDS[c.round]}</h2><ul class="ties">${c.ties.map(([a, b]) => tie(a, b, null)).join("")}</ul>` : ""}
-      ${c.rounds.map((rs, k) => ({ rs, k })).reverse().map(({ rs, k }) => `<h2 class="section-h">${League.CUP_ROUNDS[k]}</h2><ul class="ties">${rs.map(r => tie(r.a, r.b, r)).join("")}</ul>`).join("")}`;
+      <div class="lhead"><a class="icon-btn" href="#/league" aria-label="Back to the league">${ICON.back}</a><h1>${spec.name}<small>Season ${c.season}. ${spec.blurb}</small></h1></div>
+      <div class="seg div-seg" id="cupseg">${Object.values(League.CUPS).map(x => `<button aria-pressed="${x.key === key}" data-c="${x.key}">${x.short}</button>`).join("")}</div>
+      <section class="card">${c.winner ? `<h2>${c.winner === ME ? `You won ${nm}!` : `${esc(pName(c.winner))} won ${nm}`}</h2>` : c.alive ? `<h2>You're in the ${rn(c.round).toLowerCase()}</h2><p>${League.cupDue(lg, c) ? "It's your next game." : `It comes up after league matchday ${spec.after[c.round]}.`} One game a round; a draw goes to penalties. Each round you win pays ${spec.tie} coins, and winning it pays ${spec.win}.</p>` : `<h2>You're out</h2><p>The rest of it carries on as the league goes.</p>`}</section>
+      ${c.ties.length ? `<h2 class="section-h">${rn(c.round)}</h2><ul class="ties">${c.ties.map(([a, b]) => tie(a, b, null)).join("")}</ul>` : ""}
+      ${c.rounds.map((rs, k) => ({ rs, k })).reverse().map(({ rs, k }) => `<h2 class="section-h">${rn(k)}</h2><ul class="ties">${rs.map(r => tie(r.a, r.b, r)).join("")}</ul>`).join("")}`;
+    $("#cupseg").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) location.replace("#/cup/" + b.dataset.c); });
   }
 
   /* ---------- cup penalties: checkmate in one, five each ---------- */
@@ -1313,10 +1354,10 @@
       return a === b && sa !== sb ? (sa > sb ? ME : Q.opp) : null;
     }
     function end(win) {
-      const note = cupResult(win, "pens");
+      const note = cupResult(win, "pens", Q.cupKey);
       S.pens = null; save();
       if (win === ME) { Sound.win(); Shop.celebrate(S.settings.fx === "topple" ? "confetti" : S.settings.fx, [S.club.c1, S.club.c2]); } else Sound.bad();
-      later(700, async () => { await sheet(win === ME ? "You win on penalties!" : `${P.name} wins on penalties`, note, [{ label: "The cup", value: 1 }]); go("#/cup"); });
+      later(700, async () => { await sheet(win === ME ? "You win on penalties!" : `${P.name} wins on penalties`, note, [{ label: League.cupName(Q.cupKey), value: 1 }]); go("#/cup/" + (Q.cupKey || "cup")); });
     }
     function theirKick() {
       busy = true;
@@ -1698,7 +1739,7 @@
         <a class="mini-card" href="#/awards">${MEDAL}<b>${got}/${Rewards.AWARDS.length}</b><small>awards</small></a>
         <div class="mini-card">${FLAME}<b>${n}</b><small>day streak${S.streak.best > n ? `, best ${S.streak.best}` : ""}</small></div></div>
       ${S.club.name ? `<a class="tile" href="#/shop/club"><span class="ic">${Shop.crest(S.club, 40)}</span><span><b>${esc(S.club.name)}</b><small>Your club. Change the colours, crest and badge in the shop.</small></span><span class="meta">›</span></a>` : ""}
-      ${T.length ? `<h2 class="section-h">Trophy cabinet</h2><div class="trophies">${T.map(t => `<div class="trophy ${t.kind}">${ICON.league}<small>${t.kind === "cup" ? "Cup" : League.DIVS[t.div]}<br>Season ${t.season}</small></div>`).join("")}</div>` : ""}`;
+      ${T.length ? `<h2 class="section-h">Trophy cabinet</h2><div class="trophies">${T.map(t => `<div class="trophy ${t.kind}">${ICON.league}<small>${t.kind === "cup" ? League.cupName(t.cup).replace(/^The /, "") : League.DIVS[t.div]}<br>Season ${t.season}</small></div>`).join("")}</div>` : ""}`;
   }
 
   /* ---------- reviewing one game ---------- */

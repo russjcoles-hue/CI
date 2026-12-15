@@ -47,6 +47,18 @@ ok(!cup.alive, "out on penalties");
 lg2.md = 15; L.cupCatchUp(lg2, cup, 400);
 ok(cup.winner && cup.rounds.length === 4, "the cup finishes without you");
 
+// the two newer cups: eight in, three rounds, their own matchdays, and a trophy that says which cup
+const lg3 = L.newWorld(123), sh = L.newCup(lg3, "shield"), gk = L.newCup(lg3, "giants");
+ok(sh.ties.length === 4 && new Set(sh.ties.flat()).size === 8 && sh.ties.flat().every(id => id === L.ME || lg3.divs[3].includes(id)), "the shield is eight from your division");
+ok(gk.ties.length === 4 && new Set(gk.ties.flat()).size === 8 && L.cupTie(gk), "the giant-killers cup is eight, you included");
+ok(!L.cupDue(lg3, gk) && (lg3.md = 1, L.cupDue(lg3, gk)) && !L.cupDue(lg3, sh), "giant-killers after matchday 1, shield not yet");
+ok(L.roundName("shield", 0) === "Quarter-final" && L.roundName("giants", 2) === "Final" && L.roundName("cup", 0) === "First round", "round names fit the size of the cup");
+for (let k = 0; k < 3; k++) L.playCupRound(lg3, sh, { win: L.ME, how: "game" }, 400);
+ok(sh.winner === L.ME && lg3.trophies.some(x => x.kind === "cup" && x.cup === "shield"), "win the shield in three rounds, and it's in the cabinet");
+L.playCupRound(lg3, gk, { win: L.cupTie(gk).find(x => x !== L.ME), how: "game" }, 400); lg3.md = 16; L.cupCatchUp(lg3, gk, 400);
+ok(!gk.alive && gk.winner && gk.rounds.length === 3, "the giant-killers cup finishes without you");
+ok(L.newCup(lg2).key === "cup" && L.cupDue(lg2, Object.assign(L.newCup(lg2), { key: undefined })), "a cup saved before this version still works");
+
 // the computer at any strength picks legal moves, in every style
 const p = new C.Position();
 [250, 500, 800, 1100].forEach(r => ["", "attacker", "grabber", "solid"].forEach(st => { const m = C.computerMove(p, C.levelFor(r, st)); ok(m && p.moves().some(x => x.from === m.from && x.to === m.to), `move at ${r} ${st}`); }));

@@ -2,6 +2,18 @@
 (function (root) {
   "use strict";
   const PATCH = [
+    { v: "0.4", date: "15 December 2026", title: "Famous faces, two more cups and a livelier board",
+      sum: "The league is now full of characters you'll know, from Scooby-Doo at the bottom to Sherlock Holmes at the top. There are two more cups to win, and the board does a lot more: their last move in blue, the checkmated king in red, a burst when something's taken, and bars for the pieces you've each won.",
+      major: ["Change: every league player is now a character from cartoons, films or telly, rated by how they'd really do against each other. Scooby-Doo, Homer Simpson and Michael Scott are down in League Two; Batman, Mr Spock and Sherlock Holmes are in the Premier League. Your season carries on as it was: same table, same results, new names.",
+        "New: two more cups. The Division Shield is eight players from your own division. The Giant-Killers Cup is you and seven drawn from all four divisions, so you could meet anyone. Both go to penalties if drawn, and both go in your trophy cabinet.",
+        "New: the computer's last move is marked in blue with an outline, and the piece it moved glows for a moment, so you can always see what just happened. Your own last move stays gold.",
+        "New: at checkmate, the beaten king turns red on a red square."],
+      minor: ["New: taking a piece sets off a burst of sparks and the piece spins away. When it's yours, the coins it's worth pop up. Taking a rook or a queen shakes the board.",
+        "New: Check! and Checkmate! flash up across the board.",
+        "Change: the pieces each side has taken now sit in a bar. Black pieces sit on a white bar and white pieces on a black bar, so they're easy to see whichever colour you are.",
+        "New: a gold marker shows whose turn it is."],
+      small: ["Change: the four friendly levels are now Scooby-Doo, Shrek, James Bond and Mr Spock.", "Note: with motion turned down in your phone's settings, the bursts and banners are switched off.",
+        "Note: if you're part-way through a season, the two new cups start straight away, so you may get a couple of cup ties in a row."] },
     { v: "0.3", date: "13 December 2026", title: "The league, the cup, coins and the shop",
       sum: "A proper reason to keep playing: a four-division league with promotion and relegation, a knockout cup with penalty shootouts, coins for every game, a shop to spend them in, awards, a daily challenge, and your own mistakes coming back as puzzles.",
       major: ["New: the league. Four divisions of ten, from League Two up to the Premier League, with 39 computer players who each have a name, a rating and a style (attackers, grabbers, solid types). Everyone plays everyone twice, once with White (home) and once with Black (away). 3 points for a win, 1 for a draw. The top two go up and the bottom two go down. The other results are worked out from the players' ratings, so the table moves every matchday.",

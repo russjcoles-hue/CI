@@ -2,52 +2,53 @@
    Four divisions of ten, like the football pyramid. You start at the bottom with nine computer players; everyone plays
    everyone twice, once with White and once with Black (home and away). 3 points for a win, 1 for a draw, 0 for a loss.
    Your games are real; the others' are worked out from their ratings. The top two go up, the bottom two go down.
-   The cup runs alongside: sixteen players from your division and the ones either side of it, one game a round, a penalty shootout if it's drawn. */
+   Three cups run alongside (the Cup, the Division Shield and the Giant-Killers Cup): knockouts, one game a round, a penalty shootout if it's drawn. */
 (function (root) {
   "use strict";
   const DIVS = ["Premier League", "Championship", "League One", "League Two"];
   const ME = "me";
   // [id, name, rating, style, what they say before a game]
+  // characters from cartoons, films and telly, weakest first: the ratings are how they'd do against each other on this app's scale
   const PLAYERS = [
-    ["p01", "Pip Harlow", 260, "", "Is it my go? It's my go, isn't it."],
-    ["p02", "Dot Ferris", 300, "grabber", "If it's not nailed down, I'm having it."],
-    ["p03", "Kev Malone", 330, "attacker", "Check! That's how you say it, isn't it? Check!"],
-    ["p04", "Ollie Brandt", 370, "", "My nan taught me. She's better than me."],
-    ["p05", "Sunita Rao", 410, "solid", "Castle early, castle often. That's all I know."],
-    ["p06", "Gaz Pennington", 440, "grabber", "Pawns are free money."],
-    ["p07", "Ffion Lloyd", 470, "attacker", "I'm coming for your king. Politely."],
-    ["p08", "Tilly Okafor", 500, "", "I've been doing puzzles on the bus all week."],
-    ["p09", "Ray Dunmore", 540, "solid", "Slow and steady. Very slow, actually."],
-    ["p10", "Maud Fenwick", 530, "grabber", "Leave something hanging and it's mine, dear."],
-    ["p11", "Callum Reid", 565, "attacker", "I don't defend. Defending's for people who are losing."],
-    ["p12", "Priya Shah", 595, "solid", "Knights before bishops. Always."],
-    ["p13", "Big Dave Ashworth", 625, "grabber", "I play for the snacks at half time."],
-    ["p14", "Lena Kowalski", 655, "", "I read a book about openings. Half of it."],
-    ["p15", "Marcus Bell", 690, "attacker", "Queen out early. Works every time. Mostly."],
-    ["p16", "Hattie Quinn", 720, "solid", "Nobody's getting near my king today."],
-    ["p17", "Tomasz Nowak", 750, "", "I just try not to blunder. It's harder than it sounds."],
-    ["p18", "Grace Adeyemi", 785, "attacker", "I like a sacrifice. Yours, ideally."],
-    ["p19", "Felix Durand", 815, "solid", "The endgame is where I live."],
-    ["p20", "Rex Holloway", 800, "attacker", "Leave a piece hanging and I'll take it. Every time."],
-    ["p21", "Yasmin Haddad", 830, "solid", "Patience wins more games than flair."],
-    ["p22", "Stan Whitlock", 860, "grabber", "Forty years in the club. Still love a free pawn."],
-    ["p23", "Mei Lin", 890, "", "I've been studying your games. Just a bit."],
-    ["p24", "Ronan Byrne", 920, "attacker", "Kings are meant to be hunted."],
-    ["p25", "Isla Mackenzie", 950, "solid", "Pawn structure. That's the secret."],
-    ["p26", "Dev Patel", 985, "", "Good luck. Genuinely."],
-    ["p27", "Bridget O'Hara", 1015, "attacker", "I'll have you in a mating net by move twenty."],
-    ["p28", "Anton Petrov", 1045, "solid", "Every move must have a reason."],
-    ["p29", "Kezia Morgan", 1075, "", "I only lose to people who've earned it."],
-    ["p30", "Vera Lindqvist", 1090, "solid", "Thinks a few moves ahead. A proper game."],
-    ["p31", "Jonah Achebe", 1120, "attacker", "Attack is the best form of defence."],
-    ["p32", "Saoirse Kelly", 1150, "", "Top flight now. No easy games up here."],
-    ["p33", "Hugo Vance", 1185, "grabber", "Material is material."],
-    ["p34", "Amara Nwosu", 1220, "attacker", "Hope your king's comfortable. He won't be for long."],
-    ["p35", "Elliot Frost", 1255, "solid", "I don't do blunders."],
-    ["p36", "Nadia Karim", 1290, "", "Let's see what you've learned."],
-    ["p37", "Sebastian Crane", 1325, "attacker", "I've never lost a game with the white pieces. Well, hardly ever."],
-    ["p38", "Ingrid Solberg", 1360, "solid", "Calm. Careful. Crushing."],
-    ["p39", "Edwin Marsh", 1400, "solid", "They call me the Professor. Shall we begin?"]
+    ["p01", "Scooby-Doo", 260, "", "Is there a snack for winning? Asking for a friend."],
+    ["p02", "Homer Simpson", 300, "grabber", "Free pieces are like free doughnuts. I take them."],
+    ["p03", "Patrick Star", 330, "attacker", "I moved the pointy one. Is that check?"],
+    ["p04", "Joey Tribbiani", 370, "", "I don't share food, and I don't share pawns."],
+    ["p05", "Michael Scott", 410, "attacker", "I'm basically a grandmaster. I've seen the film about one."],
+    ["p06", "Peter Griffin", 440, "grabber", "Ooh, a horse. I'm having the horse."],
+    ["p07", "Mr Bean", 470, "", "Mm. Hm! ...Mm."],
+    ["p08", "Del Boy", 500, "grabber", "This time next year, I'll be in the Premier League."],
+    ["p09", "Shaggy Rogers", 540, "solid", "Like, I'm keeping my king a long way from anything scary."],
+    ["p10", "SpongeBob SquarePants", 530, "grabber", "I'm ready to take anything you leave lying about!"],
+    ["p11", "Bart Simpson", 565, "attacker", "I don't defend. Defending is homework."],
+    ["p12", "Dwight Schrute", 595, "solid", "Knights before bishops. Bears before both."],
+    ["p13", "Shrek", 625, "grabber", "Chess is like an onion. I take it apart one layer at a time."],
+    ["p14", "Phoebe Buffay", 655, "", "I read a book about openings. Well, I held it."],
+    ["p15", "Jack Sparrow", 690, "attacker", "The queen comes out early, savvy? It mostly works."],
+    ["p16", "Marge Simpson", 720, "solid", "Nobody is getting near my king today. Mmm."],
+    ["p17", "Ted Lasso", 750, "", "Win or lose, we shake hands. But I'd rather win."],
+    ["p18", "Bugs Bunny", 785, "attacker", "I love a sacrifice, doc. Yours, ideally."],
+    ["p19", "Ron Swanson", 815, "solid", "I play the endgame. It is quiet there."],
+    ["p20", "Indiana Jones", 800, "attacker", "Leave a piece hanging and I'll grab it. Every time."],
+    ["p21", "Paddington Bear", 830, "solid", "Patience, and a very hard stare."],
+    ["p22", "Wallace", 860, "grabber", "A free pawn? Cracking."],
+    ["p23", "Velma Dinkley", 890, "", "I've been studying your games. The clues are all there."],
+    ["p24", "James Bond", 920, "attacker", "Kings are there to be hunted."],
+    ["p25", "Lisa Simpson", 950, "solid", "Pawn structure. That's the secret."],
+    ["p26", "Ross Geller", 985, "", "Technically, it's called a fianchetto."],
+    ["p27", "Wednesday Addams", 1015, "attacker", "I'll have you in a mating net by move twenty. I'm looking forward to it."],
+    ["p28", "Gromit", 1045, "solid", "(Says nothing. Raises one eyebrow.)"],
+    ["p29", "Ron Weasley", 1075, "", "I've played on a bigger board than this."],
+    ["p30", "Hermione Granger", 1090, "solid", "I've read ahead. Several moves ahead."],
+    ["p31", "Tyrion Lannister", 1120, "attacker", "I plan, and I know things about your king."],
+    ["p32", "Lara Croft", 1150, "", "Top flight now. No easy games up here."],
+    ["p33", "Gandalf", 1185, "grabber", "That pawn shall not get past."],
+    ["p34", "Batman", 1220, "attacker", "Your king has nowhere to hide. I checked."],
+    ["p35", "Mr Spock", 1255, "solid", "Blunders are illogical."],
+    ["p36", "Dr House", 1290, "", "Everybody blunders. Let's see yours."],
+    ["p37", "Tony Stark", 1325, "attacker", "I've run the numbers. You lose in most of them."],
+    ["p38", "Hercule Poirot", 1360, "solid", "Calm, careful and very precise, mon ami."],
+    ["p39", "Sherlock Holmes", 1400, "solid", "I have already seen how this ends. Shall we begin?"]
   ];
   const INFO = {};
   PLAYERS.forEach(([id, name, r, style, line], i) => { INFO[id] = { id, name, r, style, line, hue: (i * 47) % 360 }; });
@@ -166,19 +167,31 @@
     return summary;
   }
 
-  /* ---------- the cup ---------- */
+  /* ---------- the cups ---------- */
   const CUP_ROUNDS = ["First round", "Quarter-final", "Semi-final", "Final"];
-  const CUP_AFTER = [3, 7, 11, 15];          // your cup tie comes up after these league matchdays
-  function newCup(lg) {
-    const rand = rng(lg.seed + lg.season * 2203);
-    const d = myDiv(lg), pool = [].concat(...lg.divs.filter((_, k) => Math.abs(k - d) <= 1)).filter(id => id !== ME);   // your division and the ones either side
-    const others = shuffle(pool, rand).slice(0, 15);
+  const CUP_AFTER = [3, 7, 11, 15];          // your tie in the main cup comes up after these league matchdays
+  /* three knockouts a season. size: how many start; after: the league matchdays each round follows; tie/win: the coins */
+  const CUPS = {
+    cup: { key: "cup", name: "The Cup", short: "The Cup", size: 16, after: CUP_AFTER, tie: 40, win: 300, blurb: "Sixteen players from your division and the ones either side." },
+    shield: { key: "shield", name: "The Division Shield", short: "Shield", size: 8, after: [5, 9, 13], tie: 25, win: 150, blurb: "Eight from your own division. Local bragging rights." },
+    giants: { key: "giants", name: "The Giant-Killers Cup", short: "Giant-Killers", size: 8, after: [1, 8, 16], tie: 60, win: 500, blurb: "You and seven players drawn from all four divisions. Anyone could turn up." }
+  };
+  const SEEDK = { cup: 0, shield: 7001, giants: 9001 };
+  const spec = cup => CUPS[(cup && cup.key) || "cup"];
+  const cupName = key => (CUPS[key] || CUPS.cup).name;
+  const roundName = (key, k) => { const n = (CUPS[key] || CUPS.cup).after.length; return CUP_ROUNDS[4 - n + k]; };
+  function newCup(lg, key) {
+    key = CUPS[key] ? key : "cup";
+    const S = CUPS[key], rand = rng(lg.seed + lg.season * 2203 + SEEDK[key]);
+    const d = myDiv(lg);
+    const pool = (key === "shield" ? lg.divs[d] : key === "giants" ? [].concat(...lg.divs) : [].concat(...lg.divs.filter((_, k) => Math.abs(k - d) <= 1))).filter(id => id !== ME);
+    const others = shuffle(pool, rand).slice(0, S.size - 1);
     const ids = shuffle(others.concat([ME]), rand);
-    const ties = []; for (let i = 0; i < 16; i += 2) ties.push([ids[i], ids[i + 1]]);
-    return { season: lg.season, round: 0, ties, rounds: [], alive: true, winner: null };
+    const ties = []; for (let i = 0; i < S.size; i += 2) ties.push([ids[i], ids[i + 1]]);
+    return { key, season: lg.season, round: 0, ties, rounds: [], alive: true, winner: null };
   }
   const cupTie = cup => cup && cup.ties.find(t => t.includes(ME));
-  const cupDue = (lg, cup) => !!(cup && cup.alive && !cup.winner && cup.season === lg.season && cup.round < 4 && lg.md >= CUP_AFTER[cup.round]);
+  const cupDue = (lg, cup) => !!(cup && cup.alive && !cup.winner && cup.season === lg.season && cup.round < spec(cup).after.length && lg.md >= spec(cup).after[cup.round]);
   /* a drawn computer tie goes to penalties: the stronger player's a bit more likely to hold their nerve */
   function simTie(a, b, lg, myR, rand) {
     const r = simGame(rating(lg, a, myR), rating(lg, b, myR), rand);
@@ -189,24 +202,24 @@
   }
   /* close the round: your result (if you were in it) and the rest worked out, then the draw for the next round */
   function playCupRound(lg, cup, mine, myR) {
-    const rand = rng(lg.seed + lg.season * 977 + cup.round * 53);
+    const key = cup.key || "cup", rand = rng(lg.seed + lg.season * 977 + cup.round * 53 + SEEDK[key]);
     const results = cup.ties.map(([a, b]) => (a === ME || b === ME) && mine ? { a, b, win: mine.win, how: mine.how } : Object.assign({ a, b }, simTie(a, b, lg, myR, rand)));
     cup.rounds.push(results);
     if (cup.alive && !results.some(r => r.win === ME)) cup.alive = false;
     const through = results.map(r => r.win);
     cup.round++;
-    if (through.length === 1) { cup.winner = through[0]; cup.ties = []; if (cup.winner === ME) lg.trophies.push({ season: cup.season, kind: "cup" }); return; }
+    if (through.length === 1) { cup.winner = through[0]; cup.ties = []; if (cup.winner === ME) lg.trophies.push(key === "cup" ? { season: cup.season, kind: "cup" } : { season: cup.season, kind: "cup", cup: key }); return; }
     const drawn = shuffle(through, rand);
     cup.ties = []; for (let i = 0; i < drawn.length; i += 2) cup.ties.push([drawn[i], drawn[i + 1]]);
   }
   /* once you're out, the rest of the cup still happens as the league goes on */
   function cupCatchUp(lg, cup, myR) {
-    while (cup && !cup.alive && !cup.winner && cup.season === lg.season && cup.round < 4 && lg.md >= CUP_AFTER[cup.round]) playCupRound(lg, cup, null, myR);
+    while (cup && !cup.alive && !cup.winner && cup.season === lg.season && cup.round < spec(cup).after.length && lg.md >= spec(cup).after[cup.round]) playCupRound(lg, cup, null, myR);
   }
   /* how likely a computer player is to score a penalty (a mate-in-one puzzle) */
   const penSkill = r => Math.max(0.35, Math.min(0.9, 0.35 + (r - 200) / 1600));
 
-  const api = { DIVS, ME, PLAYERS, INFO, CUP_ROUNDS, CUP_AFTER, rng, shuffle, fixtures, simGame, newWorld, startSeason, myDiv, myFixture, playMatchday, table, zone, endSeason, rating,
+  const api = { DIVS, ME, PLAYERS, INFO, CUP_ROUNDS, CUP_AFTER, CUPS, cupName, roundName, rng, shuffle, fixtures, simGame, newWorld, startSeason, myDiv, myFixture, playMatchday, table, zone, endSeason, rating,
     newCup, cupTie, cupDue, playCupRound, cupCatchUp, penSkill };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.League = api;
 })(typeof window !== "undefined" ? window : this);

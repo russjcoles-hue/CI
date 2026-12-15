@@ -76,13 +76,17 @@
       }
     }
 
-    /* marks: {hl, good, bad, hint, stars, dots, caps, last, check, arrows: [[from, to, cls]]} — all square numbers */
+    /* marks: {hl, good, bad, hint, stars, dots, caps, last, theirs (the other side's last move), check, mate (the checkmated king), arrows: [[from, to, cls]]} — all square numbers */
     marks(m) {
       this.m = m || {};
-      this.cells.forEach(c => { c.className = c.className.replace(/ (hl|good|bad|hint|last|check|sel|star|dot|cap)\b/g, ""); });
+      this.cells.forEach(c => { c.className = c.className.replace(/ (hl|good|bad|hint|last|theirs|mate|check|sel|star|dot|cap)\b/g, ""); });
       const add = (list, cls) => (list || []).forEach(sq => { if (this.cells[sq]) this.cells[sq].classList.add(cls); });
       add(this.m.last, "last"); add(this.m.hl, "hl"); add(this.m.hint, "hint"); add(this.m.good, "good"); add(this.m.bad, "bad");
       add(this.m.check !== undefined && this.m.check !== null ? [this.m.check] : [], "check");
+      add(this.m.theirs, "theirs"); add(this.m.mate !== undefined && this.m.mate !== null ? [this.m.mate] : [], "mate");
+      this.pcs.querySelectorAll(".pi.mated, .pi.landed").forEach(p => p.classList.remove("mated", "landed"));
+      const pc = (sq, cls) => { const p = sq !== undefined && sq !== null && this.pcs.querySelector(`.pi[data-sq="${sq}"]`); if (p) p.classList.add(cls); };
+      pc(this.m.mate, "mated"); if (this.m.theirs && this.m.theirs.length) pc(this.m.theirs[1], "landed");
       add(this.m.stars, "star"); add(this.m.dots, "dot"); add(this.m.caps, "cap");
       this.cells.forEach((c, sq) => { c.querySelector(".mk").innerHTML = (this.m.stars || []).includes(sq) ? STAR : ""; });
       if (this.sel !== null) { add([this.sel], "sel"); this.showTargets(); }
