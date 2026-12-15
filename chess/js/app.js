@@ -11,7 +11,7 @@
   /* ---------- saved progress ---------- */
   const KEY = "chess-coach-v1";
   const owned0 = () => JSON.parse(JSON.stringify(Shop.FREE));
-  const fresh = () => ({ v: 1, done: {}, settings: { sound: true, coords: true, theme: "wood", pieces: "classic", fx: "none" }, helpers: { dots: true, warn: true, threats: true, mate: true },
+  const fresh = () => ({ v: 1, done: {}, settings: { sound: true, coords: true, theme: "wood", pieces: "classic", fx: "none" }, helpers: { dots: true, lines: true, warn: true, threats: true, mate: true },
     level: 1, color: "w", game: null, stats: {}, practice: { mate: [], win: [], mate2: [], sq: {} },
     history: [], rating: { r: 400, hist: [] }, goals: [],
     // v0.3: coins and the shop, your club, awards, the daily challenge, your mistakes, the league and the cup
@@ -262,6 +262,33 @@
   const rankOf = r => { let k = 0; RANKS.forEach((x, i) => { if (r >= x[0]) k = i; }); return k; };
 
   const oppName = h => h.oppName || (LEVELS[h.level - 1] || LEVELS[0]).name;
+  /* ---------- career: every game you've finished, kept as running totals (the game list itself only keeps the last 60) ---------- */
+  const OLD_NAMES = ["Pip Harlow", "Dot Ferris", "Kev Malone", "Ollie Brandt", "Sunita Rao", "Gaz Pennington", "Ffion Lloyd", "Tilly Okafor", "Ray Dunmore", "Maud Fenwick", "Callum Reid", "Priya Shah", "Big Dave Ashworth", "Lena Kowalski", "Marcus Bell", "Hattie Quinn", "Tomasz Nowak", "Grace Adeyemi", "Felix Durand", "Rex Holloway", "Yasmin Haddad", "Stan Whitlock", "Mei Lin", "Ronan Byrne", "Isla Mackenzie", "Dev Patel", "Bridget O'Hara", "Anton Petrov", "Kezia Morgan", "Vera Lindqvist", "Jonah Achebe", "Saoirse Kelly", "Hugo Vance", "Amara Nwosu", "Elliot Frost", "Nadia Karim", "Sebastian Crane", "Ingrid Solberg", "Edwin Marsh"];
+  const blankCareer = () => ({ g: 0, w: 0, d: 0, l: 0, col: { w: { w: 0, d: 0, l: 0 }, b: { w: 0, d: 0, l: 0 } }, comp: { friendly: { w: 0, d: 0, l: 0 }, league: { w: 0, d: 0, l: 0 }, cup: { w: 0, d: 0, l: 0 } },
+    opp: {}, peak: 400, run: 0, bestRun: 0, mates: 0, bestWin: null, quick: null, long: null, coins: null, first: null });
+  function careerAdd(C, h) {
+    const x = h.result, nm = oppName(h), n = Math.ceil(h.moves.length / 2), when = h.at;
+    C.g++; C[x]++; C.col[h.color === "b" ? "b" : "w"][x]++; (C.comp[h.comp] || C.comp.friendly)[x]++;
+    const o = C.opp[nm] = C.opp[nm] || { g: 0, w: 0, d: 0, l: 0 }; o.g++; o[x]++; o.r = h.oppR;
+    C.peak = Math.max(C.peak, h.r || 0, h.prevR || 0);
+    C.run = x === "w" ? C.run + 1 : 0; C.bestRun = Math.max(C.bestRun, C.run);
+    C.first = C.first || when;
+    if (x === "w") {
+      if (h.reason === "checkmate") { C.mates++; if (!C.quick || n < C.quick.n) C.quick = { n, name: nm, at: when }; }
+      const gap = (h.oppR || 0) - (h.prevR || 0);
+      if (!C.bestWin || gap > C.bestWin.gap) C.bestWin = { gap, name: nm, r: h.oppR, myR: h.prevR, at: when };
+    }
+    if (!C.long || n > C.long.n) C.long = { n, name: nm, res: x, at: when };
+    if (h.coins && (!C.coins || h.coins > C.coins.n)) C.coins = { n: h.coins, name: nm, at: when };
+  }
+  function career() {
+    if (!S.career) {
+      S.history.forEach(h => { const k = OLD_NAMES.indexOf(h.oppName); if (k >= 0) h.oppName = League.PLAYERS[k][1]; });   // games from before the names changed
+      S.career = blankCareer(); S.history.forEach(h => careerAdd(S.career, h)); save();
+    }
+    return S.career;
+  }
+
   function recordGame(G, result, reason, moves) {
     const id = Date.now().toString(36);
     const prevR = S.rating.r, oppR = G.oppR || OPP_R[G.level], score = result === "w" ? 1 : result === "d" ? 0.5 : 0;
@@ -271,6 +298,7 @@
     S.rating.r = r; S.rating.hist.push({ id, r });
     S.history.push({ id, at: new Date().toISOString(), level: G.level || 0, color: G.color, result, reason, start: G.start, moves: moves.slice(), prevR, r,
       oppName: G.comp ? League.INFO[G.opp].name : null, oppR, comp: G.comp || "friendly" });
+    { const C = career(); S.careerUndo = { id, snap: JSON.stringify(C) }; careerAdd(C, S.history[S.history.length - 1]); }
     while (S.history.length > 60) S.history.shift();
     while (S.rating.hist.length > 200) S.rating.hist.shift();
     save(); analyse(id);
@@ -280,6 +308,7 @@
     const i = S.history.findIndex(h => h.id === id);
     if (i < 0) return;
     S.rating.r = S.history[i].prevR;
+    if (S.careerUndo && S.careerUndo.id === id) { S.career = JSON.parse(S.careerUndo.snap); S.careerUndo = null; }
     S.history.splice(i, 1);
     S.rating.hist = S.rating.hist.filter(x => x.id !== id);
     save();
@@ -417,11 +446,11 @@
   /* ---------- routing ---------- */
   let leaving = [];
   const onLeave = fn => leaving.push(fn);
-  const ROUTES = { "": home, lesson: lesson, play: playSetup, game: game, practice: practice, puzzle: puzzle, squares: squares, pieces: pieces, settings: settings, notes: notes, you: you, review: review,
+  const ROUTES = { "": home, lesson: lesson, play: playSetup, game: game, practice: practice, puzzle: puzzle, squares: squares, pieces: pieces, settings: settings, notes: notes, you: you, career: careerPage, review: review,
     league: league, match: () => game("match"), cup: cup, pens: pens, shop: shop, awards: awardsPage, mistakes: mistakes };
-  const PARENT = { lesson: "", play: "", game: "play", practice: "", puzzle: "practice", squares: "practice", pieces: "", settings: "", notes: "settings", you: "", review: "you",
+  const PARENT = { lesson: "", play: "", game: "play", practice: "", puzzle: "practice", squares: "practice", pieces: "", settings: "", notes: "settings", you: "", career: "you", review: "you",
     league: "", match: "league", cup: "league", pens: "league", shop: "you", awards: "you", mistakes: "practice" };
-  const TAB = { "": "learn", lesson: "learn", settings: "learn", notes: "learn", play: "play", game: "play", practice: "practice", puzzle: "practice", squares: "practice", pieces: "learn", you: "you", review: "you",
+  const TAB = { "": "learn", lesson: "learn", settings: "learn", notes: "learn", play: "play", game: "play", practice: "practice", puzzle: "practice", squares: "practice", pieces: "learn", you: "you", career: "you", review: "you",
     league: "league", match: "league", cup: "league", pens: "league", shop: "you", awards: "you", mistakes: "practice" };
   let current = "";
   function route() {
@@ -453,12 +482,25 @@
   function firstBoard(l) { const s = l.steps.find(x => x.fen && boardPos(x).board.some(Boolean)); return s ? boardPos(s) : new Position(Course.START); }
   function boardPos(s) { const p = new Position(s.fen || Course.EMPTY); (s.play || []).forEach(m => p.play(m)); return p; }
 
+  function menuGrid() {
+    const C = career(), g = S.game, lg = S.lg;
+    let lgTxt = "Four divisions and three cups";
+    if (lg) { const d = League.myDiv(lg), row = League.table(lg, d, S.rating.r).find(r => r.id === ME); lgTxt = `${League.DIVS[d]}, ${ord(row.pos)}`; }
+    const t = (cls, href, ic, title, sub) => `<a class="mt ${cls}" href="${href}"><span class="mi">${ic}</span><b>${title}</b><small>${sub}</small></a>`;
+    return `<nav class="menu-grid" aria-label="Main menu">
+      ${t("play", g ? "#/game" : "#/play", Pieces.svg("N"), "Play", g ? `Carry on against ${esc(LEVELS[g.level - 1].name)}` : "A game against the computer")}
+      ${t("league", "#/league", ICON.league, "League", esc(lgTxt))}
+      ${t("practice", "#/practice", Pieces.svg("Q"), "Practice", "Puzzles and your mistakes")}
+      ${t("career", "#/career", Pieces.svg("K"), "Career", C.g ? `${S.rating.r} rating, ${C.w} win${C.w === 1 ? "" : "s"}` : "Your records and stats")}
+    </nav>`;
+  }
   function home() {
     const next = nextLesson();
     const done = LESSONS.filter(l => S.done[l.id]).length;
     const total = LESSONS.reduce((n, l) => n + lessonStars(l.id), 0);
     view.innerHTML = `
-      <header class="top"><h1>Chess Coach</h1>${coinPill()}<a class="icon-btn" href="#/settings" aria-label="Settings">${ICON.gear}</a></header>
+      <header class="top brand"><span class="logo">${Pieces.svg("N")}</span><h1>Chess Coach</h1>${coinPill()}<a class="icon-btn" href="#/settings" aria-label="Settings">${ICON.gear}</a></header>
+      ${menuGrid()}
       ${dailyCard()}
       <section class="hero">
         <div class="mini"><div id="mini"></div></div>
@@ -469,6 +511,7 @@
           <a class="btn" href="${next ? "#/lesson/" + next.id : "#/play"}">${next ? (done ? "Carry on" : "Start lesson 1") : "Play a game"}</a>
         </div>
       </section>
+      <h2 class="section-h course-h">The course</h2>
       <div class="progress-line"><span>${done} of ${LESSONS.length} lessons done</span><span>${stars(1, 1)} ${total} of ${LESSONS.length * 3}</span></div>
       ${UNITS.map((u, i) => `<section class="unit"><h2><span class="n">${i + 1}</span>${esc(u.title)}</h2><ol class="lessons">${u.lessons.map(l => {
         const st = lessonStars(l.id), cls = st ? "done" : next && next.id === l.id ? "next" : "";
@@ -846,12 +889,12 @@
       <h3 class="sub-h">You play</h3>
       <div class="seg" id="col">${[["w", "White"], ["b", "Black"], ["r", "Either"]].map(([v, t]) => `<button aria-pressed="${S.color === v}" data-c="${v}">${t}</button>`).join("")}</div>
       <h3 class="sub-h">Coach helpers</h3><p class="muted small">These work in league and cup games too.</p>
-      ${[["dots", "Show where pieces can go", "Dots appear when you pick up a piece."], ["warn", "Warn me before a blunder", "If a move hangs a piece or lets them checkmate you, I'll ask first."], ["threats", "Point out threats", "After their move, I'll tell you if something of yours is under attack."], ["mate", "Mate watch", "Counts, every move, how many moves you'd need to force checkmate, and how close they are to mating you."]]
+      ${[["dots", "Show where pieces can go", "Dots appear when you pick up a piece."], ["lines", "Draw lines to those squares", "Faint lines from the piece you've picked up to where it can go. Needs the dots switched on."], ["warn", "Warn me before a blunder", "If a move hangs a piece or lets them checkmate you, I'll ask first."], ["threats", "Point out threats", "After their move, I'll tell you if something of yours is under attack."], ["mate", "Mate watch", "Counts, every move, how many moves you'd need to force checkmate, and how close they are to mating you."]]
         .map(([k, t, d]) => `<label class="switch"><span>${t}<small>${d}</small></span><input type="checkbox" data-h="${k}" ${S.helpers[k] ? "checked" : ""}></label>`).join("")}
       <div class="row" style="margin-top:22px"><button class="btn grow" id="start">${g ? "Start a new game" : "Start the game"}</button></div>`;
     $("#lv").addEventListener("click", e => { const b = e.target.closest("[data-l]"); if (!b) return; S.level = +b.dataset.l; save(); $("#lv").querySelectorAll(".pick").forEach(x => x.setAttribute("aria-pressed", x === b)); });
     $("#col").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; S.color = b.dataset.c; save(); $("#col").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); });
-    view.querySelectorAll("[data-h]").forEach(i => i.addEventListener("change", () => { S.helpers[i.dataset.h] = i.checked; save(); }));
+    view.querySelectorAll("[data-h]").forEach(i => i.addEventListener("change", () => { S.helpers[i.dataset.h] = i.checked; Board.lines = S.helpers.lines; save(); }));
     $("#start").addEventListener("click", async () => {
       if (S.game && !(await sheet("Start a new game?", "Your game in progress will be lost.", [{ label: "Start new", value: true }, { label: "Keep it", ghost: true, value: false }]))) return;
       const color = S.color === "r" ? (Math.random() < 0.5 ? "w" : "b") : S.color;
@@ -918,8 +961,8 @@
     function strips(thinking) {
       const adv = pos.material(me) - pos.material(them);
       $("#pt").classList.toggle("turn", !over && pos.turn === them); $("#pb").classList.toggle("turn", !over && pos.turn === me);
-      const strip = (color, name, extra) => `<b>${name}</b><span class="caps ${color === "w" ? "on-light" : "on-dark"}" aria-label="Pieces taken">${capsOf(color).sort((a, b) => VALUE[typeOf(b)] - VALUE[typeOf(a)]).map(p => Pieces.svg(p)).join("")}</span>${extra}`;
-      $("#pt").innerHTML = strip(them, comp ? `${Shop.badge(P.name, P.hue, 22)} ${esc(P.name)} <small class="muted">${G.oppR}</small>` : esc(opp.name), thinking ? `<span class="think">thinking…</span>` : adv < 0 ? `<span class="adv">+${-adv}</span>` : "");
+      const strip = (color, name, extra) => `<b>${name}</b><span class="caps ${color === "w" ? "on-light" : "on-dark"}" aria-label="Pieces taken">${capsOf(color).sort((a, b) => VALUE[typeOf(b)] - VALUE[typeOf(a)]).map(p => Pieces.svg(p)).join("")}</span><span class="pstat">${extra}</span>`;
+      $("#pt").innerHTML = strip(them, comp ? `${Shop.badge(P.name, P.hue, 22)} ${esc(P.name)} <small class="muted">${G.oppR}</small>` : esc(opp.name), thinking ? `<span class="think" aria-label="thinking"><i></i><i></i><i></i></span>` : adv < 0 ? `<span class="adv">+${-adv}</span>` : "");
       $("#pb").innerHTML = strip(me, `${S.club.name ? Shop.crest(S.club, 18) + " " : ""}${esc(S.club.name || "You")} <small class="muted">${S.rating.r}</small>`, adv > 0 ? `<span class="adv">+${adv}</span>` : "");
     }
     function moveList() {
@@ -1016,7 +1059,7 @@
       const rec = gid ? S.history[S.history.length - 1] : null;
       const sum = Rewards.summarise(pos.hist, me, { result, reason, me, oppR: G.oppR || OPP_R[G.level], myR: rec ? rec.prevR : S.rating.r, comp: comp || "friendly", level: G.level, hints: G.hints });
       const coins = Rewards.gameCoins(sum);
-      if (rec) rec.coins = coins.total;
+      if (rec) { rec.coins = coins.total; const C = career(); if (!C.coins || coins.total > C.coins.n) C.coins = { n: coins.total, name: oppName(rec), at: rec.at }; }
       Rewards.countGame(S.counts, sum);
       earn(coins.total, "coins from the game", true);
       let note = "";
@@ -1732,12 +1775,63 @@
     onLeave(() => { Review.watch = null; });
   }
 
+  /* ---------- your career: totals, records and who you've played ---------- */
+  function careerPage() {
+    const C = career(), lg = S.lg, pct = (a, n) => n ? Math.round(100 * a / n) + "%" : "–";
+    const date = iso => iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+    const wdl = r => `${r.w}–${r.d}–${r.l}`, tot = r => r.w + r.d + r.l;
+    const opps = Object.entries(C.opp).map(([name, o]) => Object.assign({ name }, o));
+    const pick = (f, min) => opps.filter(o => f(o) >= (min || 1)).sort((a, b) => f(b) - f(a) || b.g - a.g)[0];
+    const fav = pick(o => o.w), bogey = pick(o => o.l), most = pick(o => o.g);
+    const rec = (k, v, sub) => `<li><span class="rk">${k}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</li>`;
+    const stat = (v, k, cls) => `<div class="cs ${cls || ""}"><b>${v}</b><small>${k}</small></div>`;
+    const bar = r => { const n = tot(r) || 1; return `<span class="wdl-bar" role="img" aria-label="Won ${r.w}, drew ${r.d}, lost ${r.l}"><i class="w" style="width:${100 * r.w / n}%"></i><i class="d" style="width:${100 * r.d / n}%"></i><i class="l" style="width:${100 * r.l / n}%"></i></span>`; };
+    const split = (name, r) => `<li><span>${name}</span>${bar(r)}<b>${wdl(r)}</b><small>${pct(r.w, tot(r))} won</small></li>`;
+    const H = lg ? lg.hist : [], T = lg ? lg.trophies : [];
+    const best = H.slice().sort((a, b) => a.div - b.div || a.pos - b.pos)[0];
+    view.innerHTML = `
+      <div class="lhead"><a class="icon-btn" href="#/you" aria-label="Back to You">${ICON.back}</a><h1>Your career<small>${C.g ? `Every game since ${date(C.first)}.` : "It starts with your first finished game."}</small></h1></div>
+      ${!C.g ? `<section class="card empty"><h2>Nothing in the book yet</h2><p class="muted">Finish a game against the computer and your records start here: wins, runs, biggest scalps and who you beat most.</p><a class="btn" href="#/play">Play a game</a></section>` : `
+      <div class="cs-grid">${stat(C.g, "games")}${stat(C.w, "won", "w")}${stat(C.d, "drawn", "d")}${stat(C.l, "lost", "l")}${stat(pct(C.w, C.g), "win rate")}${stat(C.peak, "highest rating")}</div>
+      <h2 class="section-h">Records</h2>
+      <ul class="card recs">
+        ${C.bestWin ? rec("Biggest win", esc(C.bestWin.name), `Rated ${C.bestWin.r} when you were ${C.bestWin.myR}${C.bestWin.gap > 0 ? `, ${C.bestWin.gap} above you` : ""}. ${date(C.bestWin.at)}`) : rec("Biggest win", "Not yet", "Your first win goes here.")}
+        ${C.quick ? rec("Quickest checkmate", `${C.quick.n} moves`, `Against ${esc(C.quick.name)}. ${date(C.quick.at)}`) : ""}
+        ${rec("Best winning run", `${C.bestRun} in a row`, C.run > 1 ? `You're on ${C.run} right now.` : "")}
+        ${C.long ? rec("Longest game", `${C.long.n} moves`, `${{ w: "A win", d: "A draw", l: "A loss" }[C.long.res]} against ${esc(C.long.name)}. ${date(C.long.at)}`) : ""}
+        ${C.coins ? rec("Most coins from a game", `${C.coins.n}`, `Against ${esc(C.coins.name)}. ${date(C.coins.at)}`) : ""}
+        ${rec("Checkmates delivered", `${C.mates}`, "")}
+      </ul>
+      <h2 class="section-h">Opponents</h2>
+      <ul class="card recs">
+        ${fav ? rec("Favourite opponent", esc(fav.name), `You've beaten them ${fav.w} time${fav.w === 1 ? "" : "s"} in ${fav.g} game${fav.g === 1 ? "" : "s"}.`) : ""}
+        ${bogey ? rec("Bogey opponent", esc(bogey.name), `They've beaten you ${bogey.l} time${bogey.l === 1 ? "" : "s"} in ${bogey.g} game${bogey.g === 1 ? "" : "s"}.`) : ""}
+        ${most ? rec("Most played", esc(most.name), `${most.g} game${most.g === 1 ? "" : "s"}: ${wdl(most)}.`) : ""}
+        ${rec("Different opponents", `${opps.length}`, "")}
+      </ul>
+      <div class="card table-card"><h3>Head to head</h3><table class="h2h"><thead><tr><th>Opponent</th><th>P</th><th>W</th><th>D</th><th>L</th></tr></thead><tbody>
+        ${opps.sort((a, b) => b.g - a.g || b.w - a.w).slice(0, 12).map(o => `<tr><td>${esc(o.name)}</td><td>${o.g}</td><td>${o.w}</td><td>${o.d}</td><td>${o.l}</td></tr>`).join("")}</tbody></table>
+        ${opps.length > 12 ? `<p class="muted small">Your 12 most played, out of ${opps.length}.</p>` : ""}</div>
+      <h2 class="section-h">How you've done</h2>
+      <ul class="card splits">${split("As White", C.col.w)}${split("As Black", C.col.b)}${split("Friendlies", C.comp.friendly)}${split("League", C.comp.league)}${split("Cups", C.comp.cup)}</ul>
+      <p class="muted small">Won–drawn–lost.</p>`}
+      ${lg ? `<h2 class="section-h">League and cups</h2>
+      <ul class="card recs">
+        ${rec("Seasons finished", `${H.length}`, `Now in ${League.DIVS[League.myDiv(lg)]}, season ${lg.season}.`)}
+        ${best ? rec("Best finish", `${ord(best.pos)} in ${League.DIVS[best.div]}`, `Season ${best.season}, ${best.pts} points.`) : ""}
+        ${H.length ? rec("Promotions and relegations", `${H.filter(h => h.out === "up" || h.out === "champion").length} up, ${H.filter(h => h.out === "down").length} down`, "") : ""}
+        ${rec("Trophies", `${T.length}`, T.length ? T.map(t => `${t.kind === "cup" ? League.cupName(t.cup).replace(/^The /, "") : League.DIVS[t.div]} (season ${t.season})`).join(", ") + "." : "The cabinet's empty for now.")}
+        ${rec("Cup ties won", `${S.counts.cupTies || 0}`, S.counts.pens ? `${S.counts.pens} of them on penalties.` : "")}
+      </ul>` : ""}`;
+  }
+
   function youExtras() {
     const got = Rewards.AWARDS.filter(a => S.awards[a.id]).length, n = Rewards.streakNow(S), T = S.lg ? S.lg.trophies : [];
     return `<div class="you-row">
         <a class="mini-card" href="#/shop">${COIN}<b>${S.coins}</b><small>coins. Shop</small></a>
         <a class="mini-card" href="#/awards">${MEDAL}<b>${got}/${Rewards.AWARDS.length}</b><small>awards</small></a>
         <div class="mini-card">${FLAME}<b>${n}</b><small>day streak${S.streak.best > n ? `, best ${S.streak.best}` : ""}</small></div></div>
+      <a class="tile" href="#/career"><span class="ic">${Pieces.svg("K")}</span><span><b>Your career</b><small>${(S.career && S.career.g) ? `${S.career.g} games, ${S.career.w} won. Records, runs and your favourite opponent.` : "Records, biggest wins and who you beat most."}</small></span><span class="meta">›</span></a>
       ${S.club.name ? `<a class="tile" href="#/shop/club"><span class="ic">${Shop.crest(S.club, 40)}</span><span><b>${esc(S.club.name)}</b><small>Your club. Change the colours, crest and badge in the shop.</small></span><span class="meta">›</span></a>` : ""}
       ${T.length ? `<h2 class="section-h">Trophy cabinet</h2><div class="trophies">${T.map(t => `<div class="trophy ${t.kind}">${ICON.league}<small>${t.kind === "cup" ? League.cupName(t.cup).replace(/^The /, "") : League.DIVS[t.div]}<br>Season ${t.season}</small></div>`).join("")}</div>` : ""}`;
   }
@@ -1905,6 +1999,7 @@
   }
 
   Board.still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  Board.lines = S.helpers.lines;
   route();
   S.history.filter(h => !h.an).forEach(h => analyse(h.id));
 })();

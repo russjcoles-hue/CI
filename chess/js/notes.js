@@ -2,6 +2,16 @@
 (function (root) {
   "use strict";
   const PATCH = [
+    { v: "0.5", date: "15 December 2026", title: "Your career, a proper main menu and move lines",
+      sum: "A career page with your records, biggest wins and favourite opponent. The home page has a main menu and the whole app has a warmer look. Pick up a piece and faint lines show where it can go. And the screen no longer shifts about while the computer thinks.",
+      major: ["New: Your career, from the You tab or the home page. Games, wins, draws and losses, your win rate and highest rating, then your records: biggest win, quickest checkmate, best winning run, longest game and most coins from one game.",
+        "New: opponents on the career page. Your favourite opponent (the one you've beaten most), your bogey opponent, who you've played most, and a head-to-head table. Plus how you do as White and as Black, and in friendlies, the league and the cups.",
+        "New: the home page has a main menu: Play, League, Practice and Career, each showing where you're up to.",
+        "Fix: the screen no longer gets bigger and smaller during moves. The name bars above and below the board are now a fixed size, and the board shake stays inside the screen."],
+      minor: ["New: pick up a piece and faint lines run to the squares it can reach. Switch it off under Play, Coach helpers: Draw lines to those squares.",
+        "Change: a warmer look all round: a lit background, raised cards and buttons, and a marker on the tab you're on.",
+        "Change: the computer shows three dots while it's thinking."],
+      small: ["Note: your career starts from the games still on your phone (the last 60), then counts every game from now on.", "Change: older league games in your history now show the players' new names."] },
     { v: "0.4", date: "15 December 2026", title: "Famous faces, two more cups and a livelier board",
       sum: "The league is now full of characters you'll know, from Scooby-Doo at the bottom to Sherlock Holmes at the top. There are two more cups to win, and the board does a lot more: their last move in blue, the checkmated king in red, a burst when something's taken, and bars for the pieces you've each won.",
       major: ["Change: every league player is now a character from cartoons, films or telly, rated by how they'd really do against each other. Scooby-Doo, Homer Simpson and Michael Scott are down in League Two; Batman, Mr Spock and Sherlock Holmes are in the Premier League. Your season carries on as it was: same table, same results, new names.",

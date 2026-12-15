@@ -12,11 +12,12 @@
       this.sel = null;
       this.m = {};
       el.classList.add("board");
-      el.innerHTML = `<div class="b-sqs"></div><div class="b-pcs"></div><svg class="b-arrows" viewBox="0 0 800 800" aria-hidden="true"><defs>${["", "-bad"].map(k => `<marker id="ah-${Board.n = Board.n || 1}${k}" class="${k ? "bad" : ""}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker>`).join("")}</defs><g></g></svg>`;
+      el.innerHTML = `<div class="b-sqs"></div><div class="b-pcs"></div><svg class="b-arrows" viewBox="0 0 800 800" aria-hidden="true"><defs>${["", "-bad"].map(k => `<marker id="ah-${Board.n = Board.n || 1}${k}" class="${k ? "bad" : ""}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker>`).join("")}</defs><g class="rays"></g><g class="arw"></g></svg>`;
       this.ah = "ah-" + Board.n; Board.n++;
       this.sqs = el.querySelector(".b-sqs");
       this.pcs = el.querySelector(".b-pcs");
-      this.arrows = el.querySelector(".b-arrows g");
+      this.arrows = el.querySelector(".b-arrows g.arw");
+      this.rays = el.querySelector(".b-arrows g.rays");
       this.drawSquares();
       el.addEventListener("pointerdown", e => this.down(e));
       el.addEventListener("pointermove", e => this.moveDrag(e));
@@ -91,6 +92,7 @@
       this.cells.forEach((c, sq) => { c.querySelector(".mk").innerHTML = (this.m.stars || []).includes(sq) ? STAR : ""; });
       if (this.sel !== null) { add([this.sel], "sel"); this.showTargets(); }
       this.drawArrows(this.m.arrows);
+      this.drawRays();
     }
 
     drawArrows(list) {
@@ -99,6 +101,20 @@
         const [x1, y1] = c(a), [x2, y2] = c(b), len = Math.hypot(x2 - x1, y2 - y1), k = (len - 30) / len;
         return `<line class="${cls || ""}" x1="${x1}" y1="${y1}" x2="${x1 + (x2 - x1) * k}" y2="${y1 + (y2 - y1) * k}" marker-end="url(#${this.ah}${/bad/.test(cls || "") ? "-bad" : ""})"/>`;
       }).join("");
+    }
+
+    /* faint lines from the piece you've picked up to where it can go: one per direction, to the furthest square (Board.lines switches them) */
+    drawRays() {
+      if (this.sel === null || !Board.lines || this.o.dots === false) { this.rays.innerHTML = ""; return; }
+      const c = sq => { const [r, col] = this.rc(sq); return [col * 100 + 50, r * 100 + 50]; };
+      const far = {}, s = this.sel;
+      for (const t of this.o.targets(s)) {
+        const df = (t & 7) - (s & 7), dr = (t >> 3) - (s >> 3), straight = df === 0 || dr === 0 || Math.abs(df) === Math.abs(dr);
+        const key = straight ? Math.sign(df) + "," + Math.sign(dr) : "k" + t, g = Math.max(Math.abs(df), Math.abs(dr));
+        if (!far[key] || g > far[key].g) far[key] = { t, g };
+      }
+      const [x1, y1] = c(s);
+      this.rays.innerHTML = Object.values(far).map(({ t }) => { const [x2, y2] = c(t); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; }).join("");
     }
 
     showTargets() {
