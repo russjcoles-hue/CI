@@ -7251,7 +7251,7 @@ V5GEN.push(()=>{const un=guard5();try{for(const v of VILL){if(!(v.tier>=1))conti
 if(window.THREE)try{prop14Load()}catch(e){console.warn(e)}
 
 /* v5.6: version label, what's new, and a check-for-updates button on the main menu */
-const GAMEVER='5.13',GAMEDATE='16 Dec 2026',NEWS=['The map has grown: north to Stoke-on-Trent and Snowdonia, east past London (now where it really is, and twice the size), 56 new towns and the Isle of Wight. Six coach lines run to a timetable: watch them on the map, book a seat at a coaching yard and ride. Ores now look different from each other. New adventurers pick their home on the title-screen map','Solo Survival and Solo Classic worlds. Hero tent in every town: play as the Adventurer, Knight, Barbarian, Mage or Rogue. Run is a simple on/off switch, coins go in your wallet, and a new chat box you can hide and filter','Full-size hero with smoother moves: three sword swings, blocking, tree chopping, punches, spells, getting hit and falling. New clean title screen. XP now drops down the screen when you earn it','Real thatch, slate, clay tile, cliff rock and London brick textures. New 3D pickaxes, rope, bowstring, ore, stone and hides','Your character is now a fully animated knight: sword slashes, chops and stabs, bow shots, spells, punches, getting hit and falling. Armour, helmets, capes, weapons and shields show on him','A proper title screen: real places from the game drift past behind the menu, with Map, Settings and News tabs','Item icons drawn from real 3D models: swords, axes, bows, arrows, armour, bread, cheese, meat, fish, gems and more','New parchment look for menus, buttons and the title screen','Market stalls and carts in the towns','Version number and update check on this screen','Animated cows, wolves, the Bull and the moor beasts','Painted grass, dirt, cobbles and sand','New sky, sunsets and mist on the moors'];
+const GAMEVER='5.14',GAMEDATE='17 Dec 2026',NEWS=['Traders in almost every town: butchers, fishmongers, builders, miners, armourers, weaponsmiths, bowyers, jewellers and wizards. The best of them, and five London shops, only deal with you once you finish a diary (see Missions). Coaches now stay out of sight between towns, yards have a proper departures board, and the coachman calls a minute before each coach. New Admin panel, more settings (text size, swear filter, XP drops, name tags, menus that close themselves), other players on your maps, and smarter London houses','The map has grown: north to Stoke-on-Trent and Snowdonia, east past London (now where it really is, and twice the size), 56 new towns and the Isle of Wight. Six coach lines run to a timetable: watch them on the map, book a seat at a coaching yard and ride. Ores now look different from each other. New adventurers pick their home on the title-screen map','Solo Survival and Solo Classic worlds. Hero tent in every town: play as the Adventurer, Knight, Barbarian, Mage or Rogue. Run is a simple on/off switch, coins go in your wallet, and a new chat box you can hide and filter','Full-size hero with smoother moves: three sword swings, blocking, tree chopping, punches, spells, getting hit and falling. New clean title screen. XP now drops down the screen when you earn it','Real thatch, slate, clay tile, cliff rock and London brick textures. New 3D pickaxes, rope, bowstring, ore, stone and hides','Your character is now a fully animated knight: sword slashes, chops and stabs, bow shots, spells, punches, getting hit and falling. Armour, helmets, capes, weapons and shields show on him','A proper title screen: real places from the game drift past behind the menu, with Map, Settings and News tabs','Item icons drawn from real 3D models: swords, axes, bows, arrows, armour, bread, cheese, meat, fish, gems and more','New parchment look for menus, buttons and the title screen','Market stalls and carts in the towns','Version number and update check on this screen','Animated cows, wolves, the Bull and the moor beasts','Painted grass, dirt, cobbles and sand','New sky, sunsets and mist on the moors'];
 const inClaude=()=>{try{return!!(window.claude&&claude.use)}catch(e){return false}};
 function updModal(){const c=inClaude();modal('<h3>Check for updates</h3>'+'<p>You are on <b>version '+GAMEVER+'</b> ('+GAMEDATE+').</p>'+(c?'<p>This copy runs inside Claude. Reloading fetches the newest version. Your progress is saved first.</p><div class="row"><button class="go" data-a="updreload">Save and reload</button><button data-a="close">Close</button></div>':'<p>This is the phone app. New versions arrive as a new APK in the Summerlands releases on GitHub. Sign in to GitHub, open the newest release, download the APK and install it over this one. Your save stays on the phone.</p><div class="row"><button class="go" data-a="updgh">Open the releases page</button><button data-a="close">Close</button></div>'))}
 function updReload(){try{if(G){save();cloudSave(true)}}catch(e){}setTimeout(()=>location.reload(),400)}
@@ -7665,6 +7665,227 @@ const _sgm23=startGame;startGame=function(f){C23.ride=null;for(const m of C23.me
 (function(){const st=document.createElement('style');st.textContent='#c23w{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:30;display:flex;align-items:center;gap:8px;background:rgba(10,14,12,.78);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:5px 6px 5px 12px;font:600 13px "Segoe UI",system-ui,sans-serif}#c23w i{width:10px;height:10px;border-radius:50%;display:inline-block}#c23w button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:12px;padding:4px 10px;font:600 12px inherit}'
  +'#c23cs .b{position:fixed;left:0;right:0;height:11vh;background:#000;z-index:40;pointer-events:none}#c23cs .t{top:0}#c23cs .u{bottom:0;display:flex;align-items:center;justify-content:center}#c23cs .u span{color:#fff;font:600 15px "Segoe UI",system-ui,sans-serif;letter-spacing:.3px}body.c23r #side,body.c23r #cb22,body.c23r #co22,body.c23r .orbs,body.c23r #mz{visibility:hidden}'
  +'.tt23 h4{margin:10px 0 2px}.tt23 .it small{display:block;opacity:.7;font-size:11px}.tt23 .it em{font-style:normal;margin-left:auto;opacity:.8}';document.head.appendChild(st)})();
+
+/* ================= v5.14: settings and admin split, swear filter, menus that close themselves, quiet coaches with a departures board and calls, town traders and diaries, smarter London houses, an offline notice ================= */
+const O24=()=>(G&&G.opts)||{};
+const D24=()=>G.d24||(G.d24={coach:0,lon:0,cl:{}});
+
+/* ---------- swear filter (other players' chat and names) ---------- */
+const PR24=(()=>{const L={a:'[a@4]',e:'[e3]',i:'[i1!|]',o:'[o0]',s:'[s$5]',t:'[t7]',u:'[uv]',g:'[g9]',c:'[ck]',k:'[kc]'};
+  const pat=w=>w.split('').map(c=>(L[c]||c)+'+').join('[._*-]?');
+  const strong=['fuck','fuk','fck','fuq','shit','cunt','bitch','bastard','wanker','wank','twat','prick','dick','cock','bollocks','arsehole','asshole','arse','piss','slag','slut','whore','tosser','bellend','knobhead','nigger','nigga','faggot','fag','retard','spastic','spaz','motherfucker','dickhead','shithead','kys','nonce'];
+  const mild=['crap','bloody','bugger','damn','sod','ass','git','pillock','bum','minger','tits','balls'];
+  const mk=L2=>new RegExp('(?<![a-z0-9])(?:'+L2.map(pat).join('|')+')(?:s|es|ed|ing|in|er|ers|y|head|heads|face)?(?![a-z0-9])','gi');
+  return{a:mk(strong),b:mk(strong.concat(mild))}})();
+function prof24(t){const lv=O24().prof==null?1:O24().prof;if(!lv||typeof t!=='string')return t;return t.replace(lv>1?PR24.b:PR24.a,m=>m[0]+'*'.repeat(Math.max(2,m.length-1)))}
+{const _pc=peersChanged;peersChanged=function(ch){let c2=ch;try{c2={left:ch.left,peers:(ch.peers||[]).map(p=>{const s=p.presence;let s2=s;if(s&&typeof s==='object'){s2=Object.assign({},s);if(typeof s.n==='string')s2.n=prof24(s.n);if(Array.isArray(s.say)&&typeof s.say[0]==='string')s2.say=[prof24(s.say[0]),s.say[1]]}return{peer:p.peer,sameTab:p.sameTab,kind:p.kind,presence:s2}})}}catch(e){c2=ch}return _pc(c2)}}
+{const _cs=chatSend;chatSend=function(t){return _cs(prof24(String(t)))}}
+
+/* ---------- playing alone? say why ---------- */
+{const _nw=netWorld;let told=false;netWorld=async function(){const r=await _nw.apply(this,arguments);try{if(!told&&window.claude&&claude.use&&!NET.room&&G&&!G.solo){told=true;log('Playing on your own. Other players only appear when you have both opened Summerlands from a Share invite while signed in to Claude. A public link always plays alone.','y')}}catch(e){}return r}}
+
+/* ---------- the options themselves ---------- */
+function app24(){if(!G||!G.opts)return;const o=G.opts,b=document.body;b.classList.toggle('ts24a',o.ts24===1);b.classList.toggle('ts24b',o.ts24===2);b.classList.toggle('nt24',o.nt24===false)}
+{const _xf=xpFall;xpFall=function(t,k){if(O24().xpd24===false)return;return _xf(t,k)}}
+const TS24=['Normal','Large','Largest'],PRN24=['Off','Strong words','All swearing'];
+ACT.ts24=()=>{G.opts.ts24=((G.opts.ts24|0)+1)%3;app24();renderPanel()};
+ACT.xpd24=()=>{G.opts.xpd24=G.opts.xpd24===false;renderPanel()};
+ACT.nt24=()=>{G.opts.nt24=G.opts.nt24===false;app24();renderPanel()};
+ACT.ac24=()=>{G.opts.ac24=G.opts.ac24===false;renderPanel()};
+ACT.cc24=()=>{G.opts.cc24=G.opts.cc24===false;renderPanel()};
+ACT.chat24=()=>{G.opts.chat=G.opts.chat===false;if(typeof CH22!=='undefined')CH22.dirty=true;if(typeof chat22==='function')chat22();renderPanel()};
+ACT.prof24=()=>{const v=G.opts.prof==null?1:G.opts.prof;G.opts.prof=(v+1)%3;renderPanel()};
+Object.assign(ICO,{ts24:'M4 19l5-14 5 14M6 14h6M15 19l3-8 3 8M16 16.500h4',xpd24:'M12 3v12M7 10l5 5 5-5M5 20h14',nt24:'M4 7h16v8H13l-3 3v-3H4z',ac24:'M4 4h10v10H4zM14 14l6 6M17 14h3v3',cc24:'M4 14h3l6 4V6L7 10H4zM16 8c2 1 2 7 0 8M18.500 5.500c4 3 4 10 0 13',chat24:'M4 5h16v11H9l-5 4z',prof24:'M5 5h14v10H11l-4 4v-4H5zM9 10h.01M12 10h.01M15 10h.01',adm24:'M12 3l8 3v6c0 4.500-3.500 7.500-8 9-4.500-1.500-8-4.500-8-9V6zM9 12l2 2 4-4'});
+{const _rp=renderPanel;renderPanel=function(){_rp.apply(this,arguments);const el=$('#panel');if(!el||el.hidden||ui.tab!=='menu'||!G)return;const parts=el.innerHTML.split('<h4>');if(parts.length<3)return;const o=G.opts||{},on=v=>v===false?'off':'on';
+  const adv=parts.find(p=>p.startsWith('Adventure'));
+  el.innerHTML=parts[0]+(adv?'<h4>'+adv:'')
+    +'<h4>Game</h4><div class="tiles">'+tile('run','Run',G.runOn?'on':'off')+tile('cfold','Fold in fights',on(o.cfold))+tile('cbar','Fight bars',on(o.cbar))+tile('ac24','Menus close',o.ac24===false?'when you say':'by themselves')+tile('cc24','Coach calls',on(o.cc24))+'</div>'
+    +'<h4>Screen</h4><div class="tiles">'+tile('gfx','Graphics',GFX[ui.q].n+(ui.qAuto?' (auto)':''))+tile('ts24','Text size',TS24[o.ts24|0])+tile('xpd24','XP drops',on(o.xpd24))+tile('nt24','Name tags',on(o.nt24))+'</div>'
+    +'<h4>Sound and chat</h4><div class="tiles">'+tile('snd','Sound',SND.on?'on':'off')+tile('chat24','Chat box',o.chat===false?'hidden':'shown')+tile('prof24','Swear filter',PRN24[o.prof==null?1:o.prof])+'</div>'
+    +'<h4>Your save</h4><div class="tiles">'+tile("save","Save now")+(ACT.logout?tile('logout','Save and log out'):'')+tile('mainmenu','Worlds',WORLDS[G.world].n)+tile('unstuck','Unstuck')+tile('newgame','New game')+'</div>'
+    +(typeof ADMIN_ALLOWED==='undefined'||ADMIN_ALLOWED?'<p class="mut" style="margin:10px 0 0;font-size:12px">Cheats, the item spawner and the tester kit are in the Admin panel (shield button on the right).</p>':'')}}
+
+/* ---------- the admin panel is its own thing now ---------- */
+function adminModal(){const B=(v,l,s)=>'<button class="tile a24" data-a="cmd" data-v="'+v+'"><b>'+l+'</b>'+(s?'<small>'+s+'</small>':'')+'</button>',A=(a,l,s)=>'<button class="tile a24" data-a="'+a+'"><b>'+l+'</b>'+(s?'<small>'+s+'</small>':'')+'</button>';
+  const draw=()=>mhead('Admin panel')+'<p class="mut">Private-server rules for testing. Anything here marks your save as "admin used".</p>'
+    +'<h4 class="h24">You</h4><div class="tiles t24">'+B('max','Max skills','every skill to 99')+B('god','God mode',G.god?'on':'off')+B('heal','Heal')+B('coins 100000','Coins','+100,000')+B('items','Item spawner')+(typeof testKit==='function'?A('testkit','Tester kit','fill the bank'):'')+'</div>'
+    +'<h4 class="h24">World</h4><div class="tiles t24">'+B('time dusk','Skip to dusk')+B('time day','Skip to morning')+B('fuel','Stoke fires','two hours')+B('boss','Summon a boss')+B('loot','Find a chest','nearest hidden one')+B('item clue','Clue scroll')+B('killall','Clear monsters')+'</div>'
+    +'<h4 class="h24">Rules</h4><div class="tiles t24">'+B('xp '+({1:5,5:25,25:100}[G.xpRate]||1),'XP rate','x'+G.xpRate)+B('diff '+({.5:1,1:1.5,1.5:2,2:3,3:5}[G.diff]||.5),'Difficulty','x'+G.diff)+B('speed '+({1:2,2:4}[G.speed]||1),'Game speed','x'+G.speed)+'</div>'
+    +'<h4 class="h24">Tools</h4><div class="tiles t24">'+A('chat','Command line','type :: commands')+B('items','All items','spawn anything')+'</div>';
+  modal(draw(),draw)}
+function rail24(){const t=$('#tabs');if(!t||t.querySelector('[data-a="admin"].r24'))return;if(typeof ADMIN_ALLOWED!=='undefined'&&!ADMIN_ALLOWED)return;const b=document.createElement('button');b.className='r24';b.dataset.a='admin';b.title='Admin panel';b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+ICO.adm24+'"/></svg>Admin';const f=t.querySelector('[data-a="fold"]');t.insertBefore(b,f||null)}
+
+/* ---------- menus close by themselves ---------- */
+{const fine=window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches;let tP=null,tC=null,inP=false,inC=false;const ok=()=>G&&O24().ac24!==false;
+  const panelGo=()=>{clearTimeout(tP);tP=setTimeout(()=>{if(!ok()||inP||!ui.tab||ui.tab==='build'||ui.build||!$('#modal').hidden)return;if($('#tabs').matches(':hover'))return;ui.tab=null;ui.hov=false;ui.folded=true;renderPanel()},900)};
+  if(fine){const p=$('#panel'),c=$('#ctx');p.addEventListener('mouseenter',()=>{inP=true;clearTimeout(tP)});p.addEventListener('mouseleave',()=>{inP=false;panelGo()});
+    $('#tabs').addEventListener('mouseenter',()=>clearTimeout(tP));$('#tabs').addEventListener('mouseleave',()=>{if(ui.tab&&!inP)panelGo()});
+    c.addEventListener('mouseenter',()=>{inC=true;clearTimeout(tC)});c.addEventListener('mouseleave',()=>{inC=false;if(!ok())return;clearTimeout(tC);tC=setTimeout(()=>{if(!inC)hideCtx()},300)});
+    document.addEventListener('mousemove',e=>{if(!ok()||c.hidden||inC)return;const r=c.getBoundingClientRect(),dx=Math.max(r.left-e.clientX,0,e.clientX-r.right),dy=Math.max(r.top-e.clientY,0,e.clientY-r.bottom);if(Math.hypot(dx,dy)>140)hideCtx()},{passive:true})}
+  else{$('#c').addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||!ok())return;if(ui.tab&&ui.tab!=='build'&&!ui.build&&$('#modal').hidden){ui.tab=null;ui.hov=false;ui.folded=true;renderPanel()}},true)}}
+
+/* ---------- coaches: out of sight between towns, a proper departures board, and the coachman's calls ---------- */
+const near24=(r,s)=>{if(s.dwell>=0)return true;const A=r.st[s.seg.stop],B=r.st[s.seg.to];return Math.hypot(s.x-A.x,s.y-A.y)<7||Math.hypot(s.x-B.x,s.y-B.y)<7};
+const cs24=new Set();let cT24=0;
+function calls24(T){if(O24().cc24!==false&&!C23.ride){for(const r of CR23){if(r.dead)continue;const ri=CR23.indexOf(r);r.st.forEach((st,i)=>{if(Math.hypot(st.x-P.x,st.y-P.y)>22)return;for(const dir of[1,-1])for(let k=0;k<C23.K;k++){const d=c23Due(r,k,i,dir,T);if(d>1e8)continue;const key=ri+'|'+k+'|'+i+'|'+dir+'|',arr=Math.round((T+d)/5);
+        if(d>40&&d<=60&&!cs24.has(key+'m'+arr)){cs24.add(key+'m'+arr);call24(r,i,dir,d,k)}else if(d===0){const a2=Math.round(T/60);if(![...cs24].some(x=>x.startsWith(key+'n')&&Math.abs(+x.split('n')[1]-a2)<=1)){cs24.add(key+'n'+a2);call24(r,i,dir,0,k)}}}})}if(cs24.size>400)cs24.clear()}}
+
+function call24(r,i,dir,due,k){const last=dir>0?r.s.length-1:0,dests=dir>0?r.s.slice(i+1):r.s.slice(0,i).reverse();if(!dests.length)return;const via=dests.slice(0,-1).slice(0,3),to=r.s[last];
+  const calling=via.length?', calling at '+(via.length>1?via.slice(0,-1).join(', ')+' and '+via[via.length-1]:via[0]):'';
+  if(due<=0)log('Coachman: The '+r.n+' for '+to+' is now standing at '+r.s[i]+'. All aboard!','y');else log('Coachman: The '+r.n+' for '+to+calling+', will arrive at '+r.s[i]+' in one minute.','y');try{sfx('take')}catch(e){}}
+{const _us=updateScene;updateScene=function(dt,t){_us(dt,t);if(!C23.on||!G)return;const T=now23();
+  for(const r of CR23){if(r.dead)continue;for(let k=0;k<C23.K;k++){const m=C23.mesh.get(CR23.indexOf(r)+':'+k);if(!m||!m.visible)continue;if(!near24(r,c23State(r,k,T)))m.visible=false}}
+  if(performance.now()-cT24>1000){cT24=performance.now();calls24(T);
+    for(const b of document.querySelectorAll('[data-due24]')){const d=+b.dataset.due24-T;b.textContent=d<=0?'NOW':fmt23(d);b.classList.toggle('now',d<=0)}const ck=$('#db24c');if(ck){const n=new Date();ck.textContent=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')}}
+  ride24(T)}}
+{const _tt=tt23;tt23=function(stopName){const L=CR23.filter(r=>!r.dead&&r.s.includes(stopName)),T=now23(),rows=[];
+  for(const r of L){const i=r.s.indexOf(stopName);for(const dir of[1,-1]){const dests=dir>0?r.s.slice(i+1):r.s.slice(0,i).reverse();if(!dests.length)continue;for(let k=0;k<C23.K;k++){const d=c23Due(r,k,i,dir,T);if(d<1e8)rows.push({r,dir,d,to:dests[dests.length-1],via:dests.slice(0,-1)})}}}
+  rows.sort((a,b)=>a.d-b.d);const n=new Date();
+  const board='<div class="db24"><div class="dbh"><span>Departures</span><em id="db24c">'+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+'</em></div>'
+    +'<div class="dbr dbk"><span>Due in</span><span>Going to</span><span>Coach</span></div>'
+    +(rows.slice(0,6).map(q=>'<div class="dbr"><b data-due24="'+(T+q.d)+'"'+(q.d<=0?' class="now"':'')+'>'+(q.d<=0?'NOW':fmt23(q.d))+'</b><span><i>'+esc(q.to)+'</i><small>'+(q.via.length?'calling at '+esc(q.via.join(', ')):'direct')+'</small></span><span><u style="background:'+q.r.c+'"></u>'+esc(q.r.n)+'</span></div>').join('')||'<div class="dbr"><span>No coaches call here</span></div>')
+    +'<div class="dbf">The coachman calls a minute before each coach arrives</div></div>';
+  return board+'<h4 class="h24">Book a seat</h4>'+_tt(stopName)}}
+function ride24(T){let o=$('#j24');const c=C23.ride;if(!c){if(o&&!o.hidden){o.hidden=true;o.classList.remove('on')}return}
+  if(!o){o=document.createElement('div');o.id='j24';o.innerHTML='<div class="hills"><i></i><i></i></div><div class="jc"><div class="jt"></div><div class="js"></div><div class="jr"><div class="ln"></div><div class="cm"></div></div><div class="jn"></div></div>';document.body.appendChild(o)}
+  o.hidden=false;const s=c23State(c.r,c.k,T),nearS=near24(c.r,s);o.classList.toggle('on',!nearS);
+  const a=c.i,b=c.j,span=Math.abs(b-a)||1,pos=x=>Math.abs(x-a)/span;let f=0;if(s.dwell>=0)f=pos(s.dwell);else{const into=s.ph-s.seg.t0,q=clamp((into-C23.DW)/s.seg.dur,0,1);f=pos(s.seg.stop)+(pos(s.seg.to)-pos(s.seg.stop))*q}
+  const key=c.r.n+a+'-'+b;if(o.dataset.k!==key){o.dataset.k=key;o.querySelector('.jt').textContent=c.r.n;o.querySelector('.jt').style.color=c.r.c;o.querySelector('.js').textContent=c.r.s[a]+' to '+c.r.s[b];
+    const L=[];for(let x=a;x!==b+(b>a?1:-1);x+=b>a?1:-1)L.push(x);o.querySelector('.ln').innerHTML=L.map(x=>'<span style="left:'+(pos(x)*100)+'%"><i></i><em>'+esc(c.r.s[x])+'</em></span>').join('')}
+  o.querySelector('.cm').style.left=(clamp(f,0,1)*100)+'%';o.querySelector('.cm').style.background=c.r.c;
+  const left=c.dur-(T-c.t0),nxt=s.dwell>=0?s.dwell:s.seg.to;o.querySelector('.jn').innerHTML=(s.dwell>=0&&s.dwell!==a?'Standing at <b>'+esc(c.r.s[s.dwell])+'</b>':'Next stop <b>'+esc(c.r.s[nxt===a&&s.dwell>=0?a+c.dir:nxt])+'</b>')+' · '+esc(c.r.s[b])+' in <b>'+fmt23(left)+'</b>'}
+{const _ca=c23Arrive;c23Arrive=function(){const c=C23.ride;_ca.apply(this,arguments);try{const d=D24();d.coach=(d.coach|0)+1;if(c&&c.r.s[c.j]==='London')d.lon=1}catch(e){}const o=$('#j24');if(o){o.hidden=true;o.classList.remove('on')}}}
+
+/* ---------- traders in the towns, and diaries to earn the right to trade with some of them ---------- */
+const DIARY24=[
+ {id:'som',n:'Somerset diary',r:{coins:2500,lamp:0},t:[['Reach total level 60',()=>SK.reduce((a,s)=>a+lvl(s),0)>=60],['Defeat 30 creatures',()=>(G.stats.kills||0)>=30],['See 6 landmarks',()=>Object.keys(G.lmv||{}).length>=6],['Reach level 15 Cooking',()=>lvl('Cooking')>=15]]},
+ {id:'west',n:'West Country diary',r:{coins:8000,lamp:1},t:[['Reach level 30 Mining',()=>lvl('Mining')>=30],['Reach level 30 Fishing',()=>lvl('Fishing')>=30],['Beat a legend',()=>(G.stats.boss||0)>=1],['Ride a coach to the end of a journey',()=>(D24().coach|0)>=1]]},
+ {id:'wales',n:'Welsh diary',r:{coins:15000,lamp:1},t:[['Reach combat level 40',()=>cmbLvl()>=40],['Reach level 40 Smithing',()=>lvl('Smithing')>=40],['Reach level 35 Agility',()=>lvl('Agility')>=35],['See 20 landmarks',()=>Object.keys(G.lmv||{}).length>=20]]},
+ {id:'lon',n:'London diary',r:{coins:40000,lamp:2},t:[['Finish the Somerset, West Country and Welsh diaries',()=>['som','west','wales'].every(d=>dDone24(d))],['Reach total level 600',()=>SK.reduce((a,s)=>a+lvl(s),0)>=600],['Beat 5 legends',()=>(G.stats.boss||0)>=5],['Hold a deed to a house, flat or pub',()=>(G.deeds||[]).length>0],['Arrive in London by coach',()=>!!D24().lon]]}];
+const dDone24=id=>{const d=DIARY24.find(q=>q.id===id);return!!d&&d.t.every(q=>{try{return q[1]()}catch(e){return false}})};
+Object.assign(SHOP,{
+ butch24:{n:'Butcher',buy:.5,stock:['rawchicken','rawbeef','rawwolf','rawbear','ckchicken','ckbeef','ckwolf','cowhide','leather','bread']},
+ fish24:{n:'Fishmonger',buy:.5,stock:['rod','feathers','rf_trout','cf_trout','rf_mackerel','cf_mackerel','rf_pilchard','cf_pilchard','rf_eel','cf_eel','rf_pike','cf_pike']},
+ mason24:{n:'Builders\' merchant',buy:.5,stock:['stone','log0','log1','log2','beam','rope','bar0','bar1','coal','keg']},
+ ore24:{n:'Miners\' exchange',buy:.5,stock:['copper','tin','iron','coal','gold','stone','pi0','pi1','pi2']},
+ arm24:{n:'Armourer',buy:.5,gate:'som',stock:['he2','bo2','le2','sh2','lco','lbd','lch','pbd','lgl','lbt']},
+ wpn24:{n:'Weaponsmith',buy:.5,gate:'som',stock:['sw1','sw2','ha2','pi2','wspear','wshield','ar2','ah2']},
+ bow24:{n:'Bowyer',buy:.5,gate:'west',stock:['sb3','lb3','sb2','lb2','ar3','ah3','shafts','headless','bowstring','feathers']},
+ jew24:{n:'Jeweller',buy:.6,gate:'west',stock:['ugem0','gem0','ugem1','gem1','ugem2','gem2','goldbar','ring0','amu0','ring1','amu1','ring2','amu2']},
+ wiz24:{n:'Hedge wizard',buy:.5,gate:'west',stock:['st0','st1','st2','essence']},
+ forge24:{n:'Damascus forge',buy:.5,gate:'wales',stock:['bar3','sw3','he3','bo3','le3','sh3','ha3','pi3','claymore','cobalt']},
+ lroy24:{n:'Royal Armouries',buy:.5,gate:'lon',stock:['sw4','he4','bo4','le4','sh4','ha4','pi4','ar4','ah4','bar4','titan']},
+ lsav24:{n:'Savile Row tailor',buy:.5,gate:'lon',stock:['dvb','dch','dbd','cape_red','cape_blue','cape_green','cape_black','pbd']},
+ lhat24:{n:'Hatton Garden jeweller',buy:.7,gate:'lon',stock:['ugem3','gem3','ring3','amu3','st3']},
+ lsmi24:{n:'Smithfield Market',buy:.5,gate:'lon',stock:['cf_cod','cf_lobster','cf_shark','cf_bass','cf_salmon','ckbear','ckdrake','cheese','bread']},
+ lmay24:{n:'Mayfair wand-maker',buy:.5,gate:'lon',stock:['st2','st3','st4','essence']}});
+function trader24(o){const sh=SHOP[o.shop];if(!sh)return;if(sh.gate&&!dDone24(sh.gate)){const d=DIARY24.find(q=>q.id===sh.gate);
+    const draw=()=>mhead(esc(o.nm))+'<p class="gp">"I only trade with people I know. Finish the <b>'+esc(d.n)+'</b> and come back."</p><div class="list">'+d.t.map(q=>{let ok=false;try{ok=q[1]()}catch(e){}return'<div class="it" style="grid-template-columns:24px 1fr"><span style="font-size:16px;color:'+(ok?'var(--green)':'var(--dim)')+'">'+(ok?'✔':'○')+'</span><span><b>'+esc(q[0])+'</b></span></div>'}).join('')+'</div><p class="mut" style="margin-top:8px">All four diaries are in Missions. Sells: '+esc(sh.stock.slice(0,6).map(k=>it(k).n).join(', '))+' and more.</p><div class="row"><button data-a="close">Close</button></div>';modal(draw(),draw);return}
+  openShop(o.shop,o.nm)}
+REALMV.trader24='Trade with';REALMK.trader24=trader24;
+function spot24(x,y){if(!inb(x,y)||!freeT(x,y))return false;const i=idx(x,y);if(!REACH[i]||LOT[i]||TT[i]===1||TT[i]===5)return false;let n=0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])if(inb(x+a,y+b)&&freeT(x+a,y+b)&&REACH[idx(x+a,y+b)])n++;return n>=3}
+function gen24(){const LIST=[];const by=new Map();for(const o of OBJ){if(!o||o.t!=='hut'||o.prop)continue;const v=VILL[o.vi];if(!v)continue;if(!by.has(o.vi))by.set(o.vi,[]);by.get(o.vi).push(o)}
+  for(const[vi,huts]of by){const v=VILL[vi],t=v.tier|0;let want;
+    if(t>=3)want=['mason24','ore24','arm24','wpn24',['bow24','jew24','wiz24','forge24'][vi%4]];
+    else if(t===2)want=[['butch24','fish24'][vi%2],'ore24',['arm24','wpn24','bow24','jew24','wiz24'][vi%5]];
+    else want=[['butch24','fish24','mason24'][vi%3]];
+    if(/^(Cardiff|Caernarfon|Swansea)$/.test(v.n)&&!want.includes('forge24'))want.push('forge24');
+    let w=0;for(const h of huts){if(w>=want.length)break;const hx=h.x+1,hy=h.y+(h.rot?-1:3);const cand=[[hx+2,hy],[hx-2,hy],[hx+2,hy+(h.rot?-1:1)],[hx-2,hy+(h.rot?-1:1)]];const p=cand.find(c=>spot24(c[0],c[1]));if(!p)continue;const k=want[w++];
+      LIST.push(decoAt(p[0],p[1],'trader24',{shop:k,nm:v.n+' '+SHOP[k].n.toLowerCase(),town:v.n,rot:Math.atan2(p[0]-(h.x+1),p[1]-(h.y+1))}))}}
+  if(typeof LON!=='undefined'){const L=['lroy24','lsav24','lhat24','lsmi24','lmay24','mason24','ore24'];let k=0;for(let y=LON.y0+5;y<LON.y1-3&&k<L.length;y+=7)for(let x=LON.x0+8;x<LON.x1-4&&k<L.length;x+=11){let p=null;for(let r=0;r<4&&!p;r++)for(let dy=-r;dy<=r&&!p;dy++)for(let dx=-r;dx<=r;dx++)if(spot24(x+dx,y+dy)){p=[x+dx,y+dy];break}if(!p)continue;const s=L[k++];LIST.push(decoAt(p[0],p[1],'trader24',{shop:s,nm:SHOP[s].n+(s.startsWith('l')?'':' (London)'),town:'London',rot:0}))}}
+  V5.tr24=LIST.filter(Boolean)}
+V5GEN.push(()=>{const un=guard5();try{gen24()}catch(e){console.warn('traders',e)}finally{un()}});
+const SIGN24=new Map();
+function signTex24(t){if(SIGN24.has(t))return SIGN24.get(t);const c=document.createElement('canvas');c.width=256;c.height=128;const q=c.getContext('2d');q.fillStyle='#e9d6a8';q.fillRect(0,0,256,128);q.strokeStyle='#5a3a1a';q.lineWidth=8;q.strokeRect(4,4,248,120);q.fillStyle='#3a2410';q.textAlign='center';q.textBaseline='middle';
+  const w=t.split(' ');let L=[t];if(t.length>13){const m=Math.ceil(w.length/2);L=[w.slice(0,m).join(' '),w.slice(m).join(' ')]}const fs=L.some(x=>x.length>12)?26:32;q.font='bold '+fs+'px Georgia,serif';L.forEach((x,i)=>q.fillText(x,128,64+(i-(L.length-1)/2)*(fs+6)));const tx=asTex(c,{clamp:1});SIGN24.set(t,tx);return tx}
+const KEEP24={butch24:{top:'#e8e2d8',apron:'#c8372d'},fish24:{top:'#2f4f6a',apron:'#e4e0d4',hat:'cap',hatC:'#2f4f6a'},mason24:{top:'#8a6a3a',apron:'#6a5236'},ore24:{top:'#4a4038',hat:'cap',hatC:'#e8c23a'},arm24:{top:'#5a5a64',apron:'#4a3524'},wpn24:{top:'#3a3a44',apron:'#4a3524'},bow24:{top:'#3f6a3a'},jew24:{top:'#5a2a6a'},wiz24:{top:'#2a3a8a',hat:'cap',hatC:'#2a3a8a'},forge24:{top:'#7a2a1a',apron:'#3a2a1a'},lroy24:{top:'#c8372d',hat:'cap',hatC:'#1a1a2a'},lsav24:{top:'#1a1a2a'},lhat24:{top:'#2a2a3a'},lsmi24:{top:'#e8e2d8',apron:'#2f4f6a'},lmay24:{top:'#4a1a6a',hat:'cap',hatC:'#4a1a6a'}};
+RDECO.trader24=function(g,o){const sh=SHOP[o.shop]||{n:'Trader'},tim=tm('timber');g.add(tbox(.12,2.3,.12,tim,-.32,1.15,-.25),tbox(.9,.08,.08,tim,.05,2.2,-.25));
+  const m=new THREE.MeshLambertMaterial({map:signTex24(sh.n)});for(const s of[-1,1]){const p=mesh(new THREE.PlaneGeometry(.78,.4),m,.08,1.86,-.25+s*.03);if(s<0)p.rotation.y=Math.PI;g.add(p)}g.add(box(.82,.44,.04,mat('#5a3a1a'),.08,1.86,-.25));
+  try{const k=human(Object.assign({legs:'#3a3028',hairS:'short',sleeve:'long',face:{}},KEEP24[o.shop]||{top:'#6a4a2a'}));at(k,.18,0,.15,0,0,0);g.add(k)}catch(e){}
+  if(sh.gate){g.add(box(.18,.18,.02,mat('#e8c23a'),-.32,1.4,-.18))}};
+/* the Missions page gets the diaries */
+QSEC.push(()=>{let h='<h4>Diaries</h4><p class="mut" style="margin:0 0 6px">Finish a diary to earn a reward and the trust of the better traders.</p><div class="list">';
+  for(const d of DIARY24){const n=d.t.filter(q=>{try{return q[1]()}catch(e){return false}}).length,done=n===d.t.length,cl=!!D24().cl[d.id],who=Object.values(SHOP).filter(s=>s.gate===d.id).map(s=>s.n);
+    h+='<div class="it" style="grid-template-columns:24px 1fr auto"><span style="font-size:16px;color:'+(done?'var(--green)':'var(--dim)')+'">'+(done?'✔':n+'/'+d.t.length)+'</span><span><b>'+esc(d.n)+'</b><small>'+d.t.map(q=>{let ok=false;try{ok=q[1]()}catch(e){}return(ok?'✔ ':'○ ')+esc(q[0])}).join('<br>')+(who.length?'<br>Unlocks: '+esc(who.join(', ')):'')+'</small></span>'+(done&&!cl?'<button class="go" data-a="dc24" data-v="'+d.id+'">Claim</button>':cl?'<em class="mut">claimed</em>':'')+'</div>'}
+  return h+'</div>'});
+ACT.dc24=d=>{const q=DIARY24.find(x=>x.id===d.v);if(!q||!dDone24(q.id)||D24().cl[q.id])return;D24().cl[q.id]=1;addItem(IID.coins,q.r.coins,true);if(q.r.lamp)addItem(IID.lamp,q.r.lamp,true);sfx('coin');log(q.n+' complete! '+fnum(q.r.coins)+' coins'+(q.r.lamp?' and '+q.r.lamp+' XP lamp'+(q.r.lamp>1?'s':''):'')+'. New traders will deal with you now.','g');save();renderPanel();if(ui.modal&&!$('#modal').hidden)ui.modal&&$('#mbox')&&($('#mbox').innerHTML=ui.modal())};
+{let seen24={};setInterval(()=>{if(!G||!running)return;for(const d of DIARY24){if(seen24[d.id]||D24().cl[d.id])continue;if(dDone24(d.id)){seen24[d.id]=1;log('You have finished the '+d.n+'. Claim your reward in Missions.','g')}}},4000)}
+
+/* ---------- smarter London town houses: windows all round, front doors with steps and railings, cornices and chimney pots ---------- */
+RDECO.lhouse=function(g,o){const cols=['#a8584a','#c8b89a','#8a6a5a','#e4dccb','#6a5a52'],c=cols[(o.c+o.x)%5],br=tm('stone',c),sl=tm('slate'),wh=mat('#f2eee4'),gl=pm('#22303f',{shininess:80}),blk=pm('#1a1a1e'),stuc=o.c%3===0;
+  const h=4+(o.c%3)*.8;g.add(tbox(2,h,2,br,.5,h/2,.5,.5));if(stuc)g.add(tbox(2.03,1.35,2.03,tm('plaster','#efe9dc'),.5,.675,.5,.5));g.add(box(2.14,.14,2.14,wh,.5,h+.02,.5),gable(2.1,.8,2.1,sl,.5,h+.09,.5));
+  for(const sx of[-.35,1.35]){g.add(tbox(.36,.9,.5,br,sx,h+.85,.5,.5),box(.4,.08,.54,wh,sx,h+1.32,.5));for(const dz of[-.12,.12])g.add(cyl(.05,.06,.18,mat('#b8643a'),sx,h+1.45,.5+dz,6))}
+  const win=(x,y,z,face)=>{const fw=face?[.03,.7,.46]:[.46,.7,.03],gw=face?[.04,.56,.32]:[.32,.56,.04];g.add(box(fw[0],fw[1],fw[2],wh,x,y,z),box(gw[0],gw[1],gw[2],gl,x+(face?face*.012:0),y,z+(face?0:(z<.5?-.012:.012))))};
+  for(let y=1.95;y<h-.5;y+=1.15){for(const x of[.05,.95]){win(x,y,-.515,0);win(x,y,1.515,0)}for(const z of[.05,.95]){win(-.515,y,z,-1);win(1.515,y,z,1)}}
+  const door=['#1a2a5a','#2a5a2a','#7a1a1a','#1a1a1a','#e8c23a'][o.c%5];g.add(box(.56,1.15,.05,mat(door),.5,.75,-.53),box(.7,.08,.08,wh,.5,1.38,-.53),box(.16,.08,.02,pm('#e8c23a'),.5,1.25,-.56),box(.9,.12,.3,tm('stone','#cfc8b8'),.5,.06,-.66),box(.8,.12,.2,tm('stone','#cfc8b8'),.5,.18,-.6));
+  for(const sx of[-.05,1.05]){g.add(box(.03,.7,.03,blk,sx,.45,-.72));for(let k=0;k<4;k++)g.add(box(.02,.6,.02,blk,sx+(sx<.5?-.16:.16)*(k/3),.4,-.72))}
+  if(!stuc)g.add(box(.44,.6,.03,gl,.05,.95,-.515),box(.44,.6,.03,gl,.95,.95,-.515));
+  if((o.c*7+o.x)%4===0)g.add(cyl(.17,.17,.02,mat('#2a5aa8'),.95,2.6,-.52,14).rotateX(Math.PI/2))};
+
+/* ---------- styles ---------- */
+(function(){const st=document.createElement('style');st.textContent=`
+#panel .tile svg{color:#5a3210!important;stroke-width:2.2;opacity:1!important}
+#panel .tile small{color:#5d4630}
+#panel .tile b{color:#2e1d0c}
+#tabs .r24 svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#modal .t24{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+@media(max-width:560px){#modal .t24{grid-template-columns:repeat(2,1fr)}}
+#modal .a24{min-height:58px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#modal .a24 b{font-size:14px}#modal .a24 small{display:block;font-size:11px;opacity:.75;margin-top:2px}
+#modal h4.h24,#panel h4.h24{margin:12px 0 6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.8}
+body.ts24a #panel,body.ts24a #modal .box,body.ts24a #log,body.ts24a #cb22{zoom:1.12}
+body.ts24b #panel,body.ts24b #modal .box,body.ts24b #log,body.ts24b #cb22{zoom:1.25}
+body.nt24 .ptag{display:none!important}
+.db24{background:#14201a;border:6px solid #6b4a2e;border-radius:6px;box-shadow:inset 0 0 0 2px #2a1a0e,inset 0 0 30px rgba(0,0,0,.6),0 3px 0 #3a2614;padding:8px 10px 6px;margin:4px 0 6px;font-family:Georgia,'Times New Roman',serif;color:#f2d27a}
+.db24 .dbh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #f2d27a55;padding-bottom:4px;margin-bottom:4px}
+.db24 .dbh span{font-size:20px;letter-spacing:.22em;text-transform:uppercase;font-weight:700}.db24 .dbh em{font-style:normal;font-size:18px;color:#ffe9a8;font-variant-numeric:tabular-nums}
+.db24 .dbr{display:grid;grid-template-columns:72px 1fr auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed #f2d27a33}
+.db24 .dbk{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#cdb370;padding:2px 0}
+.db24 .dbr b{font-size:24px;color:#ffe9a8;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.db24 .dbr b.now{color:#9dff8a;animation:db24b 1s steps(2) infinite}@keyframes db24b{50%{opacity:.35}}
+.db24 .dbr i{font-style:normal;font-size:19px;display:block;color:#fff1c8}.db24 .dbr small{display:block;font-size:12px;color:#cdb370;margin-top:1px}
+.db24 .dbr>span:last-child{font-size:13px;text-align:right;color:#e8d6a0;white-space:nowrap}
+.db24 .dbr u{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;box-shadow:0 0 0 1px #0006}
+.db24 .dbf{font-size:11px;color:#cdb370;text-align:center;padding-top:5px;font-style:italic}
+@media(max-width:560px){.db24 .dbr{grid-template-columns:60px 1fr}.db24 .dbr>span:last-child{grid-column:2;text-align:left}.db24 .dbr b{font-size:20px}}
+#j24{position:fixed;inset:0;z-index:39;pointer-events:none;opacity:0;transition:opacity .9s;background:radial-gradient(ellipse at 50% 40%,#2c3a2a 0%,#141a12 70%,#0a0d09 100%);display:flex;align-items:center;justify-content:center}
+#j24.on{opacity:1}
+#j24 .hills{position:absolute;left:0;right:0;bottom:11vh;height:30vh;overflow:hidden}
+#j24 .hills i{position:absolute;left:0;bottom:0;width:200%;height:100%;background:radial-gradient(ellipse 160px 70px at 120px 100%,#22301e 98%,transparent 100%) repeat-x;background-size:300px 100%;animation:j24h 14s linear infinite;opacity:.9}
+#j24 .hills i+i{height:60%;background:radial-gradient(ellipse 90px 40px at 70px 100%,#1a2416 98%,transparent 100%) repeat-x;background-size:170px 100%;animation-duration:6s}
+@keyframes j24h{to{transform:translateX(-50%)}}
+#j24 .jc{position:relative;width:min(560px,88vw);background:#efe0bd;color:#3b2814;border-radius:6px;padding:16px 22px 18px;box-shadow:0 10px 40px #000a,inset 0 0 0 2px #b89a64,inset 0 0 0 6px #efe0bd,inset 0 0 0 7px #b89a64;font-family:Georgia,serif;text-align:center;margin-bottom:8vh}
+#j24 .jt{font-size:24px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+#j24 .js{font-size:14px;margin:2px 0 26px;font-style:italic}
+#j24 .jr{position:relative;height:46px;margin:0 30px}
+#j24 .ln{position:absolute;left:0;right:0;top:9px;height:4px;background:#3b2814}
+#j24 .ln span{position:absolute;top:-6px;transform:translateX(-50%)}#j24 .ln i{display:block;width:16px;height:16px;border-radius:50%;background:#efe0bd;border:3px solid #3b2814;box-sizing:border-box}
+#j24 .ln em{position:absolute;top:20px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-style:normal}
+#j24 .cm{position:absolute;top:2px;width:22px;height:18px;margin-left:-11px;border-radius:4px 4px 2px 2px;box-shadow:0 0 0 2px #3b2814;transition:left .5s linear}
+#j24 .cm:before,#j24 .cm:after{content:'';position:absolute;bottom:-6px;width:8px;height:8px;border-radius:50%;background:#3b2814}#j24 .cm:before{left:1px}#j24 .cm:after{right:1px}
+#j24 .jn{font-size:15px;margin-top:8px}
+`;document.head.appendChild(st)})();
+
+/* ---------- start-up ---------- */
+{const _sg=startGame;startGame=function(){const r=_sg.apply(this,arguments);try{G.opts=G.opts||{};app24();rail24()}catch(e){}return r}}
+setTimeout(rail24,500);
+
+/* ---------- multiplayer: say exactly what is happening, and show other players on the maps ---------- */
+const nearTown24=(x,y)=>{let b=null,bd=1e9;for(const v of VILL){const d=Math.hypot(v.x-x,v.y-y);if(d<bd){bd=d;b=v}}if(typeof LON!=='undefined'&&x>=LON.x0&&x<=LON.x1&&y>=LON.y0&&y<=LON.y1)return'London';return b?b.n:'the wilds'};
+setInterval(()=>{if(typeof NET==='undefined'||!NET.room||NET.h24)return;NET.h24=1;try{NET.room.onConnection(ok=>{NET.c24=ok},e=>{NET.e24=e&&e.code||'error'})}catch(e){}},1000);
+{const _nw2=netWorld;netWorld=async function(){const r=await _nw2.apply(this,arguments);try{if(NET.room&&!NET.wr&&G&&!G.solo){try{const wr=await NET.room.join('world-'+G.world);if(wr){NET.wr=wr;NET.w24=null;wr.onPeers(ch=>peersChanged(ch),e=>{NET.wr=null;NET.w24=e&&e.code})}}catch(e){NET.w24=e&&e.code||'join failed'}}}catch(e){}return r}}
+function net24(){if(typeof NET==='undefined'||!window.claude||!claude.use)return['off','This copy has no multiplayer (only the Claude version does).'];if(G&&G.solo)return['off','Solo world: you play alone here by design.'];
+  if(!NET.room||NET.e24)return['bad','Not connected'+(NET.e24?' ('+NET.e24+')':'')+'. To play together, both open Summerlands from a Share invite while signed in to Claude. A public link always plays alone.'];
+  if(!NET.wr)return['bad','Connected to Claude but not to this world'+(NET.w24?' ('+NET.w24+')':'')+'. Try Worlds, then pick it again.'];
+  const L=[...NET.peers.values()];if(!L.length){const o=[1,2,3].filter(w=>w!==G.world).map(w=>[w,worldCount(w)||0]).filter(q=>q[1]>0);return['ok','Connected to '+WORLDS[G.world].n+'. Nobody else is on this world right now.'+(o.length?' Online elsewhere: '+o.map(q=>q[1]+' on '+WORLDS[q[0]].n).join(', ')+'.':'')]}
+  return['ok','Connected to '+WORLDS[G.world].n+'. '+L.map(q=>q.n+' is near '+nearTown24(q.x,q.y)+' ('+Math.round(Math.hypot(q.x-P.x,q.y-P.y))+' tiles away)').join('; ')+'.']}
+{const _rp2=renderPanel;renderPanel=function(){_rp2.apply(this,arguments);const el=$('#panel');if(!el||el.hidden||ui.tab!=='menu'||!G)return;const[k,t]=net24(),h=el.querySelector('h4');if(!h)return;const p=document.createElement('p');p.className='net24 '+k;p.innerHTML='<b>Multiplayer</b> '+esc(t);h.parentNode.insertBefore(p,h)}}
+{const seen=new Set();const _pc2=peersChanged;peersChanged=function(ch){_pc2(ch);try{for(const[id,q]of NET.peers){if(seen.has(id))continue;seen.add(id);log(q.n+' is near '+nearTown24(q.x,q.y)+', '+Math.round(Math.hypot(q.x-P.x,q.y-P.y))+' tiles from you. Look for the blue marker on your maps.','y')}}catch(e){}}}
+{const _dm=drawMini;drawMini=function(){_dm.apply(this,arguments);if(!G||typeof NET==='undefined'||!NET.peers.size)return;const g=$('#mini').getContext('2d'),R0=30,s=118/(R0*2);g.save();g.beginPath();g.arc(59,59,59,0,7);g.clip();g.translate(59,59);g.rotate(cam.yaw);g.translate(-59,-59);
+  for(const q of NET.peers.values()){let dx=q.x-P.rx,dy=q.y-P.ry;const far=Math.hypot(dx,dy)>R0-2;if(far){const k=(R0-3)/Math.hypot(dx,dy);dx*=k;dy*=k}const x=(dx+R0)*s,y=(dy+R0)*s;g.fillStyle='#000';g.beginPath();g.arc(x,y,far?5:4.5,0,7);g.fill();g.fillStyle='#4fc3ff';g.beginPath();g.arc(x,y,far?3.6:3.2,0,7);g.fill()}g.restore()}}
+{const _wd=wmDraw;wmDraw=function(){_wd.apply(this,arguments);if(!ui.wmap||!WM.g||typeof NET==='undefined'||!NET.peers.size)return;const g=WM.g,s=WM.s,ox=WM.w/2-WM.cx*s,oy=WM.h/2-WM.cy*s;
+  for(const q of NET.peers.values()){const x=ox+(q.x+.5)*s,y=oy+(q.y+.5)*s;g.fillStyle='#000';g.beginPath();g.arc(x,y,8,0,7);g.fill();g.fillStyle='#4fc3ff';g.beginPath();g.arc(x,y,6,0,7);g.fill();g.font='bold 12px "Segoe UI",sans-serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#000';g.strokeText(q.n,x,y-12);g.fillStyle='#bfe9ff';g.fillText(q.n,x,y-12)}}}
+(function(){const st=document.createElement('style');st.textContent='#panel p.net24{margin:0 0 10px;padding:7px 9px;border-radius:6px;font-size:12.5px;line-height:1.35;background:#0000001a;color:#3b2814}#panel p.net24 b{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase}#panel p.net24.bad{background:#c8372d22;color:#6a1a12}#panel p.net24.ok{background:#3f8a4a22;color:#1f4a24}';document.head.appendChild(st)})();
 
 boot();
 </script></body></html>
