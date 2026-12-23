@@ -15840,7 +15840,7 @@ const own54=o=>o.c46||o.shop&&o.k==='stall';/* restaurant tables and real shop s
 
 function tidy54(v,vi){const t=v.tier,near=[];const R2=v.r+(t>=2?5:3);
   for(let y=Math.floor(v.y-R2);y<=v.y+R2;y++)for(let x=Math.floor(v.x-R2);x<=v.x+R2;x++){const o=objAt(x,y);if(o&&o.x===x&&o.y===y&&Math.hypot(x-v.x,y-v.y)<=R2)near.push(o)}
-  for(const o of OBJ)if(o&&o.t==='deco'&&o.k==='chair32'&&Math.hypot(o.x-v.x,o.y-v.y)<=R2&&!near.includes(o))near.push(o);
+  for(const o of OBJ)if(o&&o.k==='chair32'&&o.t==='deco'&&Math.hypot(o.x-v.x,o.y-v.y)<=R2&&!near.includes(o))near.push(o);
   let cut=0;for(const o of near)if(o.t==='deco'&&!own54(o)&&(JUNK54.has(o.k)||(o.k==='stall'&&!o.shop)||(o.k==='well'&&t>=2)||(o.k==='nat29'&&Math.hypot(o.x-v.x,o.y-v.y)<(TOWN54.R[t]||5)+2))){delObj(o);cut++}
   return cut}
 
@@ -15852,16 +15852,18 @@ function plan54(v,vi){const t=v.tier,T=TOWN54,rng=mulb(hashS(v.n)+5151),B=Math.c
   const L=(x,y)=>(y-y0)*S+(x-x0),inBox=(x,y)=>x>=x0&&y>=y0&&x<x0+S&&y<y0+S&&inb(x,y),dC=(x,y)=>Math.hypot(x-v.x,y-v.y);
   const obj=(x,y)=>OG[idx(x,y)]?OBJ[OG[idx(x,y)]-1]:null,RI=t===1?6.6:v.r-.4;
   const brt=st35.brt||new Set();
+  /* what stands in or near this town (no trees), looked up once: the whole list of the world is far too long to search a dozen times a town */
+  const NR=OBJ.filter(o=>o&&o.t!=='tree'&&((o.x-v.x<=B+4&&v.x-o.x<=B+4&&o.y-v.y<=B+4&&v.y-o.y<=B+4)||(o.t==='hut'&&o.vi===vi))),here=()=>NR.filter(o=>OBJ[o.id]===o);
   /* things that get a new place: houses off the old grid, traders, notices */
   const huts=[],traders=[],notes=[],tents=[],work=[],post=[],lift=o=>{const w=o.w||1;for(let b=0;b<w;b++)for(let a=0;a<w;a++)if(OG[idx(o.x+a,o.y+b)]===o.id+1)OG[idx(o.x+a,o.y+b)]=0};
-  for(const o of OBJ){if(!o)continue;if(o.t==='hut'&&o.vi===vi&&!o.t31&&!o.c35){huts.push(o);continue}
+  for(const o of NR){if(o.t==='hut'&&o.vi===vi&&!o.t31&&!o.c35){huts.push(o);continue}
     if(o.t==='st'&&o.perm&&!o.h26&&(o.k==='bench'||o.k==='furnace'||o.k==='anvil')&&dC(o.x,o.y)<9){work.push(o);continue}
     if(o.t!=='deco'||dC(o.x,o.y)>v.r+1)continue;
     if(o.k==='trader24'&&o.town===v.n)traders.push(o);else if(o.k==='board'||o.k==='tourpost'||o.k==='broker')notes.push(o);else if(o.k==='heroes')tents.push(o);else if(o.k==='po27')post.push(o)}
   huts.sort((a,b)=>(b.prop?1:0)-(a.prop?1:0)||a.id-b.id);
   for(const o of[...huts,...traders,...notes,...tents,...work,...post])lift(o);
-  const fo=OBJ.find(o=>o&&o.t==='deco'&&o.k==='fount38'&&dC(o.x,o.y)<v.r);if(fo)lift(fo);
-  const centre=OBJ.find(o=>o&&o.t==='deco'&&(o.k==='statue'||o.k==='cross')&&dC(o.x,o.y)<5);if(centre)lift(centre);
+  const fo=NR.find(o=>o.t==='deco'&&o.k==='fount38'&&dC(o.x,o.y)<v.r);if(fo)lift(fo);
+  const centre=NR.find(o=>o.t==='deco'&&(o.k==='statue'||o.k==='cross')&&dC(o.x,o.y)<5);if(centre)lift(centre);
 
   (v.bld||[]).slice(0,3).forEach((b,k)=>{const c=shc54(v,k);if(c&&shop54(v,b,c,c[2]))rep.shops++;});
 
@@ -15871,16 +15873,21 @@ function plan54(v,vi){const t=v.tier,T=TOWN54,rng=mulb(hashS(v.n)+5151),B=Math.c
   for(let y=y0;y<y0+S;y++)for(let x=x0;x<x0+S;x++)if(inSq(x,y)&&inBox(x,y)&&TT[idx(x,y)]!==1&&!BLK[idx(x,y)]&&!LOT[idx(x,y)])pave[L(x,y)]=1;
   /* ---- shortest easy walks, with a gentle wander so streets bend ---- */
   const nz=noise2(hashS(v.n)+51);
-  const walk=(src,wander)=>{const D=new Float32Array(N2).fill(1e9),P2=new Int32Array(N2).fill(-1),PA=new Uint8Array(N2),C=new Float32Array(N2);
+  const walk=(src,wander,need)=>{/* need: the tiles we want an answer for; stop as soon as they all have one */
+    const D=new Float32Array(N2).fill(1e9),P2=new Int32Array(N2).fill(-1),PA=new Uint8Array(N2),C=new Float32Array(N2);
     for(let k=0;k<N2;k++){const x=x0+k%S,y=y0+(k/S|0);if(!okP(x,y))continue;PA[k]=1;let w=0;for(const[a,b]of D8)if(inb(x+a,y+b)&&(BLK[idx(x+a,y+b)]===1||(obj(x+a,y+b)&&obj(x+a,y+b).block&&obj(x+a,y+b).t!=='tree')))w++;C[k]=w*.5+(wander?nz(x/7,y/7)*2.4:0)+(obj(x,y)?.4:0)}
     const cap=N2*9+16,HK=new Int32Array(cap),HD=new Float64Array(cap);let hn=0;const push=(k,d)=>{let c=hn++;while(c>0){const p=(c-1)>>1;if(HD[p]<=d)break;HD[c]=HD[p];HK[c]=HK[p];c=p}HD[c]=d;HK[c]=k},
       pop=()=>{const k=HK[0];hn--;if(hn>0){const d=HD[hn],kk=HK[hn];let c=0;for(;;){const l=2*c+1,r=l+1;let m=-1,md=d;if(l<hn&&HD[l]<md){m=l;md=HD[l]}if(r<hn&&HD[r]<md)m=r;if(m<0)break;HD[c]=HD[m];HK[c]=HK[m];c=m}HD[c]=d;HK[c]=kk}return k};
     for(let k=0;k<N2;k++)if(src(k)){D[k]=0;push(k,0)}
-    while(hn>0){const d0=HD[0],k=pop();if(d0>D[k])continue;const x=k%S,y=k/S|0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){if(!a&&!b)continue;const X=x+a,Y=y+b;if(X<0||Y<0||X>=S||Y>=S)continue;const kk=Y*S+X;if(!PA[kk]||(a&&b&&(!PA[k+a]||!PA[k+b*S])))continue;const nd=d0+(a&&b?1.42:1)*(1+C[kk]);if(nd<D[kk]){D[kk]=nd;P2[kk]=k;push(kk,nd)}}}
+    /* only count the ones that can be reached at all, or a walled-off corner would mean searching everything */
+    const fl=new Uint8Array(N2),q=new Int32Array(N2);let qn=0,left=0;for(let k=0;k<N2;k++)if(src(k)){fl[k]=1;q[qn++]=k}
+    for(let i=0;i<qn;i++){const k=q[i],x=k%S,y=k/S|0;if(x>0&&PA[k-1]&&!fl[k-1]){fl[k-1]=1;q[qn++]=k-1}if(x<S-1&&PA[k+1]&&!fl[k+1]){fl[k+1]=1;q[qn++]=k+1}if(y>0&&PA[k-S]&&!fl[k-S]){fl[k-S]=1;q[qn++]=k-S}if(y<S-1&&PA[k+S]&&!fl[k+S]){fl[k+S]=1;q[qn++]=k+S}}
+    for(let k=0;k<N2;k++)if(need[k]){if(fl[k])left++;else need[k]=0}
+    while(hn>0&&left>0){const d0=HD[0],k=pop();if(need[k]){need[k]=0;left--}if(d0>D[k]||fl[k]===2)continue;fl[k]=2;/* each tile is worked out once */const x=k%S,y=k/S|0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){if(!a&&!b)continue;const X=x+a,Y=y+b;if(X<0||Y<0||X>=S||Y>=S)continue;const kk=Y*S+X;if(!PA[kk]||(a&&b&&(!PA[k+a]||!PA[k+b*S])))continue;const nd=d0+(a&&b?1.42:1)*(1+C[kk]);if(nd<D[kk]){D[kk]=nd;P2[kk]=k;push(kk,nd)}}}
     return{D,P:P2}};
   const put=(x,y)=>{if(!okP(x,y)||dC(x,y)>v.r+3.5)return;/* the country round about is left alone */const o=obj(x,y);if(o&&o.t==='tree')delObj(o);pave[L(x,y)]=1};
   /* ---- streets: one from each direction a road comes in ---- */
-  const lines=[];{const w=walk(k=>pave[k]===1,true),ent=[];
+  const lines=[];{const ring=new Uint8Array(N2);for(let k=0;k<N2;k++){const d=dC(x0+k%S,y0+(k/S|0));if(d>=RI-2&&d<=RI+3)ring[k]=1}const w=walk(k=>pave[k]===1,true,ring),ent=[];
     for(let y=y0;y<y0+S;y++)for(let x=x0;x<x0+S;x++){if(!inb(x,y))continue;const d=dC(x,y);if(d<RI||d>RI+3)continue;const q=TT[idx(x,y)];if(q!==2&&!(q===3&&d>RI+1))continue;const c=w.D[L(x,y)];if(c<1e9)ent.push([x,y,Math.atan2(y-v.y,x-v.x),d])}
     ent.sort((a,b)=>a[3]-b[3]||a[2]-b[2]);const got=[];
     /* no road in this direction for a long way round: big places still get a lane out to the edge, so houses have somewhere to be */
@@ -15899,7 +15906,7 @@ function plan54(v,vi){const t=v.tier,T=TOWN54,rng=mulb(hashS(v.n)+5151),B=Math.c
 
   /* ---- houses along the streets, facing them ---- */
   const spawn=new Set();for(const s of SPAWNS)if(Math.abs(s.x-v.x)<B&&Math.abs(s.y-v.y)<B)spawn.add(idx(s.x,s.y));
-  const doors=[],placed=OBJ.filter(o=>o&&(o.t==='hut'||o.k==='hsale31')&&!huts.includes(o)&&Math.abs(o.x-v.x)<B&&Math.abs(o.y-v.y)<B).map(o=>[o.x,o.y]),door0=(v.bld||[]).map(b=>b.out).filter(Boolean);
+  const doors=[],placed=here().filter(o=>(o.t==='hut'||o.k==='hsale31')&&!huts.includes(o)&&Math.abs(o.x-v.x)<B&&Math.abs(o.y-v.y)<B).map(o=>[o.x,o.y]),door0=(v.bld||[]).map(b=>b.out).filter(Boolean);
   const okHut=(hx,hy)=>{const h0=inb(hx+1,hy+1)?TH[idx(hx+1,hy+1)]:0;for(let b=-1;b<=3;b++)for(let a=-1;a<=3;a++){const X=hx+a,Y=hy+b;if(!inBox(X,Y)||dC(X,Y)>v.r+4)return false;const i=idx(X,Y),core=a>=0&&a<3&&b>=0&&b<3,o=obj(X,Y);
       if(BLK[i]===1||BLK[i]===9||TT[i]===1)return false;if(!core)continue;if(pave[L(X,Y)]||TT[i]===2||BLK[i]||LOT[i]||spawn.has(i)||brt.has(i)||(o&&o.t!=='tree')||Math.abs(TH[i]-h0)>.7)return false}
     return!door0.some(d=>Math.abs(d[0]-hx-1)<3&&Math.abs(d[1]-hy-1)<3)};
@@ -15908,7 +15915,7 @@ function plan54(v,vi){const t=v.tier,T=TOWN54,rng=mulb(hashS(v.n)+5151),B=Math.c
         for(const off of[1.9,2.4,2.9,3.5]){const cx=q[i][0]+nx*(q.w/2+off),cy=q[i][1]+ny*(q.w/2+off),hx=Math.round(cx)-1,hy=Math.round(cy)-1;if(!okHut(hx,hy)||placed.some(p=>Math.hypot(p[0]-hx,p[1]-hy)<3.6))continue;
           placed.push([hx,hy]);sites.push({x:hx,y:hy,rot:Math.atan2(-nx,-ny),s,d:dC(hx+1,hy+1)});len++;next=s+3.4;if(len>=run){len=0;run=2+(rng()*3|0);next+=1.5+rng()*2}break}}}}
   sites.sort((a,b)=>a.d-b.d);const want=Math.min(sites.length,Math.max(T.house[t],Math.min(huts.length,T.house[t])));
-  const look=huts[0]?{rg31:huts[0].rg31}:{};v.homes=(v.homes||[]).filter(h=>h.pub||OBJ.some(o=>o&&o.t==='hut'&&o.c35&&Math.abs(o.x+1-h.x)<3&&Math.abs(o.y+1-h.y)<3));
+  const look=huts[0]?{rg31:huts[0].rg31}:{};const c35=here().filter(o=>o.t==='hut'&&o.c35);v.homes=(v.homes||[]).filter(h=>h.pub||c35.some(o=>Math.abs(o.x+1-h.x)<3&&Math.abs(o.y+1-h.y)<3));
   for(let k=0;k<want;k++){const p=sites[k];let o=huts[k];for(let b=0;b<3;b++)for(let a=0;a<3;a++){const q=obj(p.x+a,p.y+b);if(q)delObj(q)}
     const fl=t>=2?(p.d<v.r*.7||(k*7)%3?2:1):1;
     if(o){o.x=p.x;o.y=p.y;o.rot=p.rot;o.fl31=fl;for(let b=0;b<3;b++)for(let a=0;a<3;a++)OG[idx(p.x+a,p.y+b)]=o.id+1}
@@ -15926,7 +15933,7 @@ function plan54(v,vi){const t=v.tier,T=TOWN54,rng=mulb(hashS(v.n)+5151),B=Math.c
     if(o.t==='hut'){if(!o.v54){const sx=Math.sin(o.rot||0),sy=Math.cos(o.rot||0);doors.push([x+1+Math.round(sx*2),y+1+Math.round(sy*2)])}continue}
     if(o.t!=='deco'||dC(x,y)>v.r+2||!(o.bw>=3||(o.w>=3&&o.k!=='fount38')||BLDK35.has(o.k)||o.k==='cathedral'||o.k==='flats'||o.k==='po27'||o.k==='coach'))continue;
     let best=null;for(const[a,b]of[[0,-1],[1,0],[-1,0],[0,1],[0,-2],[2,0],[-2,0],[1,-1],[-1,-1]])if(okP(x+a,y+b)){best=[x+a,y+b];break}if(best)doors.push(best)}
-  {const w=walk(k=>pave[k]===1,false);for(const[x,y,wd]of doors){if(!inBox(x,y)||!okP(x,y))continue;let k=L(x,y),g=0;if(w.D[k]>70)continue;while(k>=0&&g++<120){const X=x0+k%S,Y=y0+(k/S|0),was=pave[k]===1;put(X,Y);const p=w.P[k];if(wd===2)put(X+1,Y);
+  {const need=new Uint8Array(N2);for(const[x,y]of doors)if(inBox(x,y))need[L(x,y)]=1;const w=walk(k=>pave[k]===1,false,need);for(const[x,y,wd]of doors){if(!inBox(x,y)||!okP(x,y))continue;let k=L(x,y),g=0;if(w.D[k]>70)continue;while(k>=0&&g++<120){const X=x0+k%S,Y=y0+(k/S|0),was=pave[k]===1;put(X,Y);const p=w.P[k];if(wd===2)put(X+1,Y);
       if(was)break;if(p>=0){const px=p%S,py=p/S|0;if(px!==k%S&&py!==(k/S|0))put(x0+px,Y)}k=p}}}
   for(let y=y0;y<y0+S;y++)for(let x=x0;x<x0+S;x++){if(!inb(x,y))continue;const k=L(x,y),i=idx(x,y);if(pave[k]){if(TT[i]!==1&&!BLK[i]){if(TT[i]!==2||dC(x,y)<RI)TT[i]=3}continue}
     if(TT[i]!==3||BLK[i]||LOT[i]||brt.has(i)||dC(x,y)>RI+(t===1?2:0))continue;TT[i]=0;if((i*2654435761>>>0)%6)LAWN35.push(i)}
@@ -15944,7 +15951,7 @@ function plan54(v,vi){const t=v.tier,T=TOWN54,rng=mulb(hashS(v.n)+5151),B=Math.c
     if(best){fo.x=best[0];fo.y=best[1]}for(let b=0;b<3;b++)for(let a=0;a<3;a++)if(best||!OG[idx(fo.x+a,fo.y+b)])OG[idx(fo.x+a,fo.y+b)]=fo.id+1;fc=[fo.x+1,fo.y+1]}
   if(centre&&!fc)OG[idx(centre.x,centre.y)]=centre.id+1;if(centre&&fc){const a=Math.atan2(v.y-fc[1],v.x-fc[0]);let p=null;for(const r of[3.4,2.8,4,2.2])for(const da of[0,.4,-.4,.8,-.8]){const x=Math.round(v.x+Math.cos(a+da)*r),y=Math.round(v.y+Math.sin(a+da)*r);if(!p&&free(x,y)&&open(x,y,8)&&clearD(x,y,1.6))p=[x,y]}if(p){centre.x=p[0];centre.y=p[1]}OG[idx(centre.x,centre.y)]=centre.id+1}
   /* the edge of the square, in order round it */
-  const ST2=OBJ.filter(o=>o&&(o.t==='st'||o.k==='post27'||o.k==='po27')&&dC(o.x,o.y)<v.r),edge=[];for(let y=y0;y<y0+S;y++)for(let x=x0;x<x0+S;x++){if(!inBox(x,y)||!free(x,y))continue;const d=dC(x,y),a=Math.atan2(y-v.y,x-v.x),e=Rq(a)-d;if(e<-.4||e>1.5||!clearD(x,y,1.7)||lineD(x,y)<1||ST2.some(o=>Math.hypot(o.x-x,o.y-y)<2.2))continue;const ix=Math.round(x-Math.cos(a)*1.4),iy=Math.round(y-Math.sin(a)*1.4);if(blocked(ix,iy))continue;edge.push([x,y,a,e])}
+  const ST2=here().filter(o=>(o.t==='st'||o.k==='post27'||o.k==='po27')&&dC(o.x,o.y)<v.r),edge=[];for(let y=y0;y<y0+S;y++)for(let x=x0;x<x0+S;x++){if(!inBox(x,y)||!free(x,y))continue;const d=dC(x,y),a=Math.atan2(y-v.y,x-v.x),e=Rq(a)-d;if(e<-.4||e>1.5||!clearD(x,y,1.7)||lineD(x,y)<1||ST2.some(o=>Math.hypot(o.x-x,o.y-y)<2.2))continue;const ix=Math.round(x-Math.cos(a)*1.4),iy=Math.round(y-Math.sin(a)*1.4);if(blocked(ix,iy))continue;edge.push([x,y,a,e])}
   const used=[],take=(a0,gap)=>{let b=null,bs=1e9;for(const q of edge){if(!free(q[0],q[1])||used.some(u=>Math.hypot(u[0]-q[0],u[1]-q[1])<gap))continue;const da=Math.abs(Math.atan2(Math.sin(q[2]-a0),Math.cos(q[2]-a0)))+q[3]*.1;if(da<bs){bs=da;b=q}}if(b)used.push(b);return b?[b[0],b[1],b[2],bs]:null};
   const row=(n,gap)=>{/* where round the edge do n things fit closest together? */let best=null,bs=1e9;for(let k=0;k<24;k++){const u0=used.length,a=k/24*6.283,r=[];let sc=0;for(let i=0;i<n;i++){const p=take(a,gap);if(!p)break;r.push(p);sc+=p[3]}used.length=u0;sc+=(n-r.length)*20;if(sc<bs-.01){bs=sc;best=r}}if(best)used.push(...best);return best||[]};
   const face=p=>Math.atan2(v.x-p[0],v.y-p[1]),move=(o,p)=>{o.x=p[0];o.y=p[1];o.rot=face(p);OG[idx(o.x,o.y)]=o.id+1};
@@ -15959,7 +15966,7 @@ function plan54(v,vi){const t=v.tier,T=TOWN54,rng=mulb(hashS(v.n)+5151),B=Math.c
   /* cafe tables together, by the pub if it is on the square */
   {const r=row(T.cafe[t],3.4);for(const p of r){decoAt(p[0],p[1],'cafe32',{col:['#b33a3a','#2f6a4a','#2a4a8a','#c87a2a'][hashS(v.n)%4]});for(const s of[-1,1]){const x=p[0]+s,y=p[1];if(!free(x,y))continue;addObj({t:'deco',k:'chair32',x,y,block:false,rot:s<0?Math.PI/2:-Math.PI/2});idle(x,y,s<0?Math.PI/2:-Math.PI/2,1)}}}
   /* the hero tent stands on the grass just off the square */
-  for(const o of OBJ)if(o&&o.k==='bike40'&&door0.some(d=>Math.hypot(d[0]-o.x,d[1]-o.y)<1.6))delObj(o);/* parked bikes keep out of shop doorways */
+  for(const o of here())if(o.k==='bike40'&&door0.some(d=>Math.hypot(d[0]-o.x,d[1]-o.y)<1.6))delObj(o);/* parked bikes keep out of shop doorways */
   for(const o of tents){let b=null,bs=1e9;for(let y=y0+2;y<y0+S-2;y++)for(let x=x0+2;x<x0+S-2;x++){const d=dC(x,y);if(d<T.R[t]+1.5||d>v.r||!free(x,y)||pave[L(x,y)]||!open(x,y,8)||!clearD(x,y,2.4))continue;const l=lineD(x,y);if(l<1.6)continue;const sc=d+Math.abs(l-2.2)*2;if(sc<bs){bs=sc;b=[x,y]}}if(b)move(o,b);else stay(o)}
   /* benches round the fountain (or the fire), facing it */
   {const c=fc||[v.x,v.y],r=fc?3:3.2;let n=0;for(let k=0;k<16&&n<T.bench[t];k++){const a=ph+(k%4)*1.571+(k>>2)*.4,x=Math.round(c[0]+Math.cos(a)*r),y=Math.round(c[1]+Math.sin(a)*r);if(!free(x,y)||!open(x,y,5)||!clearD(x,y,1.5)||dC(x,y)<2.6||used.some(u=>Math.hypot(u[0]-x,u[1]-y)<2))continue;const f=Math.atan2(c[0]-x,c[1]-y);addObj({t:'deco',k:'bench',x,y,block:false,rot:f});used.push([x,y]);idle(x,y,f,1);n++}}
