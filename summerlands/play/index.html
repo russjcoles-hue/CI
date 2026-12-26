@@ -1414,7 +1414,10 @@ const walkable=(x,y)=>freeT(x,y)&&!!bfs(x,y,(a,b)=>Math.hypot(a-x,b-y)>11,2600);
 function lootSpot(r,far){for(let t=0;t<3000;t++){const x=4+(Math.random()*(W-8)|0),y=4+(Math.random()*(W-8)|0);
     if(TT[idx(x,y)]!==0||ringAt(x,y)!==r||Math.hypot(x-CX,y-CY)<12||VILL.some(v=>Math.hypot(x-v.x,y-v.y)<v.r+6)||far&&Math.hypot(x-P.x,y-P.y)<24||!walkable(x,y))continue;return[x,y]}return null}
 function seedLoot(){if(!G.loot){G.loot=[];LOOTN.forEach((n,r)=>{for(let k=0;k<n;k++){const p=lootSpot(r);if(p)G.loot.push({x:p[0],y:p[1],r})}})}
-  G.loot=G.loot.filter(l=>inb(l.x,l.y)&&freeT(l.x,l.y));for(const l of G.loot)addObj({t:'loot',x:l.x,y:l.y,block:true,r:l.r,l})}
+  /* the finds are saved with the spots of the map part they were made in: in another part, one that lands in a town is moved out of it */
+  G.loot=G.loot.filter(l=>inb(l.x,l.y)&&freeT(l.x,l.y)&&!VILL.some(v=>Math.hypot(l.x-v.x,l.y-v.y)<v.r+6));
+  LOOTN.forEach((n,r)=>{for(let k=G.loot.filter(l=>l.r===r).length;k<n;k++){const p=lootSpot(r);if(!p)break;G.loot.push({x:p[0],y:p[1],r})}});
+for(const l of G.loot)addObj({t:'loot',x:l.x,y:l.y,block:true,r:l.r,l})}
 function rollLoot(r,rich){const L=[],add=(k,n)=>L.push([IID[k],n||1]),ch=p=>Math.random()<p,pc=['sw','he','sh','le','bo'];
   add('coins',ri(80,220)*(r+1)*(r+1)*(rich?3:1));const n=1+(ch(.4)?1:0)+(rich?1:0);for(let i=0;i<n;i++)add(pc[ri(0,4)]+clamp(r+(ch(.35)?1:0)+(rich&&ch(.5)?1:0),0,5));
   if(ch(.4))add('ar'+Math.min(5,r+1),ri(30,90));if(ch(.3))add((ch(.5)?'sb':'lb')+Math.min(5,r+1));if(ch(.5))add('ugem'+ri(0,Math.min(3,r)),ri(1,2));if(ch(.3+r*.1))add('bar'+Math.min(5,r+1),ri(2,5));
