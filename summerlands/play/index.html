@@ -1240,7 +1240,8 @@ const countItem=id=>G.inv.reduce((a,s)=>a+(s&&s[0]===id?s[1]:0),0)+(id===IID.coi
 function removeItem(id,n){for(let i=0;i<28&&n>0;i++){const s=G.inv[i];if(!s||s[0]!==id)continue;const t=Math.min(n,s[1]);s[1]-=t;n-=t;if(s[1]<=0)G.inv[i]=null}ui.dirty=true;return n===0}
 const hasAll=inp=>Object.entries(inp).every(([id,n])=>countItem(+id)>=n);
 function meets(req){if(!req)return true;for(const s in req)if(lvl(s)<req[s])return false;return true}
-const reqTxt=req=>Object.entries(req).map(([s,l])=>l+' '+s).join(', ');
+/* the names people see: Armour, not Defence; Fighting, not Attack */
+const reqTxt=req=>Object.entries(req).map(([s,l])=>nm8(s)+' '+l).join(' and ');
 function equip(i){const s=G.inv[i];if(!s)return;const d=ITEMS[s[0]];if(!d.slot)return;if(!meets(d.req)){log('You need '+reqTxt(d.req)+' to use that.','b');return}
   if(d.slot==='ammo'){if(G.eq.ammo===d.id){G.ammo+=s[1];G.inv[i]=null}else{const old=G.eq.ammo,on=G.ammo;G.eq.ammo=d.id;G.ammo=s[1];G.inv[i]=null;if(old!=null&&on>0)addItem(old,on)}}
   else{const old=G.eq[d.slot];G.eq[d.slot]=d.id;G.inv[i]=old!=null?[old,1]:null;if(d.bow&&G.eq.ammo==null)autoAmmo()}
@@ -12679,7 +12680,7 @@ let PLM36=null;
    Nunito text at one size, rounded white buttons, the gold button for the main action and a round dark close button. */
 (function(){const st=document.createElement('style');st.textContent=
  '#modal #mbox{background:var(--cr35,#FFF4DE)!important;color:#2E3440!important;border:3px solid var(--gd35,#F4A93B)!important;border-radius:22px!important;box-shadow:0 18px 50px rgba(20,24,32,.45)!important;font:600 14px/1.4 Nunito,system-ui,sans-serif!important;padding:14px 16px!important;background-image:none!important}'+
- '#modal #mbox .mh{background:transparent!important;border:0!important;padding:0 0 6px!important;margin:0 0 6px!important;border-bottom:2px solid #F2E6CC!important}'+
+ '#modal #mbox .mh{background:#FFF4DE!important;box-shadow:0 -12px 0 #FFF4DE;border:0!important;padding:0 0 6px!important;margin:0 0 6px!important;border-bottom:2px solid #F2E6CC!important}'+
  '#modal #mbox .mh h3,#modal #mbox h3{font:700 21px Fredoka,Nunito,sans-serif!important;color:#2E3440!important;text-shadow:none!important;letter-spacing:0!important}#modal #mbox .mh h3:before{display:none!important}'+
  '#modal #mbox h4{font:800 14px Nunito,sans-serif!important;color:#4C566A!important}'+
  '#modal #mbox p,#modal #mbox li,#modal #mbox td,#modal #mbox label{font:600 14px/1.4 Nunito,system-ui,sans-serif!important;color:#3B4252}#modal #mbox .mut,#modal #mbox small{color:#6B7385!important}'+
@@ -19263,22 +19264,25 @@ const AR80={
   ST:{sword:[-6,-3.5],bow:[-2,-6],staff:[2,-6],def:[6,-3.5],cook:[0,4]},BANK:[-5.6,4.6],SHOP:[5.6,4.6],
   RNG:{sword:1.7,bow:9,staff:8},CD:{sword:1.7,bow:1.7,staff:2},BEATS:{sword:'bow',bow:'staff',staff:'sword'},
   REQ:{sword:[1,10,20,40,60,70],bow:[1,10,25,40,55,70],staff:[1,10,25,40,55,70],def:[1,10,20,40,60,70,50,50,50,50,50]},
-  SLOTS:['sword','bow','staff','body','legs','shield','neck','ammo'],
+  SLOTS:['sword','bow','staff','body','legs','shield','neck','ammo','head'],/* new ones go at the end: the picture of a player that is sent to a friend counts on the order */
   /* how good the computer players are: hit strength and training speed of red, then how many may go for one real player at once */
   LEVEL:{easy:[.42,.6,1],fair:[.54,.75,2],hard:[.72,.9,4]},
   BOTN:[['Will','Rose','Edmund','Maud','Hugh','Alice','Ralph','Joan','Walter','Agnes'],['Godfrey','Matilda','Piers','Isabel','Roland','Cecily','Simon','Emma','Gilbert','Edith']]};
 /* spells. p is how hard the hit is. Every spell but Bolt uses a rune; better runes make it stronger, and the two best staffs lift it one step more */
 const SP80={bolt:{n:'Bolt',p:1,c:'#e8d8b0',d:'Needs no runes'},ice:{n:'Freeze',p:.6,c:'#8fdcff',d:'Stops them where they stand'},mud:{n:'Slow',p:.75,c:'#a8794a',d:'Half speed for a while'},twin:{n:'Twin bolt',p:.72,c:'#c79bff',d:'Hits twice'},poison:{n:'Poison',p:.5,c:'#7be04a',d:'Keeps hurting for nine seconds'},fire:{n:'Fire burst',p:.85,c:'#ff8a2a',d:'Hurts everyone close to them'},storm:{n:'Lightning',p:.8,c:'#ffe95a',d:'Jumps to two more'},drain:{n:'Drain',p:.75,c:'#e0507a',d:'Half of the hurt heals you'},gust:{n:'Gust',p:.5,c:'#dff4f0',d:'Blows them back, and they drop their flag'},heal:{n:'Heal',p:0,c:'#ffd9ec',d:'You and friends close by'}};
 const RN80=['Stone','Silver','Gold'],RL80=[1,35,60];
-/* sets of armour (Russell, 24 Dec: "different armour types that do different things ... different boosts when the whole set is worn"). Each has a body, legs and shield piece, written as grade 6 and up (body6, legs6, shield6 is the first set). They protect like grade g armour. The power works only with all three on and the right kind of weapon in hand */
-const SET80=[{id:'merlin',n:"Merlin's",w:'staff',g:3,c:'#7a4ab0',p:['robe','leggings','spell book'],d:'Spells hit 25% harder, and half of them use no rune'},
-  {id:'robin',n:"Robin Hood's",w:'bow',g:3,c:'#4f8f3a',p:['jerkin','leggings','quiver'],d:'One shot in three sends a second arrow'},
-  {id:'boud',n:"Boudica's",w:'sword',g:4,c:'#c0562a',p:['platebody','platelegs','shield'],d:'The more you are hurt, the harder you hit, up to 60% more'},
-  {id:'gawain',n:"Gawain's",w:'sword',g:4,c:'#e0a82a',p:['platebody','platelegs','shield'],d:'One hit in four heals you by as much as it hurts them'},
-  {id:'lance',n:"Lancelot's",w:'sword',g:4,c:'#cfdcec',p:['platebody','platelegs','shield'],d:'One blow in three goes straight through armour and never misses'}],SP3=['body','legs','shield'];
+/* sets of armour (Russell, 24 Dec: "different armour types that do different things ... different boosts when the whole set is worn"). The pieces are in pcs, written as grade 6 and up (body6, legs6 and so on is the first set), with their names in p in the same order. They protect like grade g armour. The power works only with every piece on and the right kind of weapon in hand. Hats and helms have a slot of their own (Russell, 26 Dec: "hats in a shield slot is ridiculous") */
+const PCS80=['body','legs','shield','head'],SP3=['body','legs','shield'];
+
+const SET80=[{id:'merlin',n:"Merlin's",w:'staff',g:3,c:'#7a4ab0',pcs:SP3,p:['robe','leggings','spell book'],d:'Spells hit 25% harder, and half of them use no rune'},
+  {id:'robin',n:"Robin Hood's",w:'bow',g:3,c:'#4f8f3a',pcs:SP3,p:['jerkin','leggings','quiver'],d:'One shot in three sends a second arrow'},
+  {id:'boud',n:"Boudica's",w:'sword',g:4,c:'#c0562a',pcs:PCS80,p:['platebody','platelegs','shield','horned helm'],d:'The more you are hurt, the harder you hit, up to 60% more'},
+  {id:'gawain',n:"Gawain's",w:'sword',g:4,c:'#e0a82a',pcs:PCS80,p:['platebody','platelegs','shield','crown'],d:'One hit in four heals you by as much as it hurts them'},
+  {id:'lance',n:"Lancelot's",w:'sword',g:4,c:'#cfdcec',pcs:PCS80,p:['platebody','platelegs','shield','full helm'],d:'One blow in three goes straight through armour and never misses'}];
+const arm80s=s=>PCS80.includes(s),pcs80=i=>SET80[i].pcs,has80s=(i,s)=>!!SET80[i]&&SET80[i].pcs.includes(s);
 const grade80=t=>t>5?SET80[t-6].g:t;
 /* which whole set someone has on (-1 for none), and whether its power is working */
-const worn80=f=>f.g.body>5&&f.g.legs===f.g.body&&f.g.shield===f.g.body?f.g.body-6:-1,set80=f=>{const i=worn80(f);return i>=0&&(!SET80[i].w||SET80[i].w===f.wp)?SET80[i].id:''};
+const worn80=f=>f.g.body>5&&pcs80(f.g.body-6).every(s=>f.g[s]===f.g.body)?f.g.body-6:-1,set80=f=>{const i=worn80(f);return i>=0&&(!SET80[i].w||SET80[i].w===f.wp)?SET80[i].id:''};
 const AR80SEG=(long)=>[['loot',90],['power',long?630:420],['flags',180],['final',180]];
 const lv80=x=>{let l=1;while(l<99&&XPT[l+1]<=x)l++;return l};
 const camp80=t=>[0,t?-AR80.CAMP:AR80.CAMP];
@@ -19288,7 +19292,7 @@ function new80(o){o=o||{};const S={v:1,seed:o.seed||1,r:mulb((o.seed||1)>>>0),t:
   /* which arena: picked now, told to nobody until the training is over */S.pl=o.place>=0&&VEN80[o.place]?o.place|0:(S.seed>>>3)%VEN80.length;at80(S);S.left=S.seg[0][1];const H=(o.humans||[]).slice(0,S.size*2);let n=0;
   for(let t=0;t<2;t++){const mine=H.filter(h=>(h.team|0)===t).slice(0,S.size),nm=AR80.BOTN[t].filter(x=>!mine.some(h=>h.name===x));
     for(let i=0;i<S.size;i++){const h=mine[i],f={i:n++,id:h?h.id:'c'+t+i,name:h?h.name:nm[(i+(S.seed%nm.length))%nm.length],look:h?h.look:null,fem:h?0:/^(Rose|Maud|Alice|Joan|Agnes|Matilda|Isabel|Cecily|Emma|Edith)$/.test(nm[(i+(S.seed%nm.length))%nm.length])?1:0,team:t,bot:!h,cap:0,
-      x:0,y:0,tx:null,ty:0,face:0,mv:0,hp:70,max:70,st:'ok',tmr:0,xp:{sword:XPT[20],bow:XPT[20],staff:XPT[20],def:XPT[20]},bag:null,bank:null,eq:null,own:{sword:[2],bow:[1],staff:[1],body:[2],legs:[2],shield:[2],neck:[0],ammo:[0]},g:{},food:4,lamps:[2,0,0],dl:0,dbl:0,coins:1000,runes:[50,0,0],sp:'bolt',rt:-1,frz:0,slow:0,poi:0,poiD:0,poiB:-1,frI:0,inv:0,hcd:0,pcd:0,arm:0,n9:0,gw:0,wp:'sword',tgt:-1,pop:-1,at:null,cd:0,ecd:0,flag:-1,helped:0,help:-1,hpT:0,hit:0,act:0,ak:'',warp:0,rdy:0,glow:0,gn:4,s:{pops:0,pts:0,ko:0,down:0,help:0,dmg:0},
+      x:0,y:0,tx:null,ty:0,face:0,mv:0,hp:70,max:70,st:'ok',tmr:0,xp:{sword:XPT[20],bow:XPT[20],staff:XPT[20],def:XPT[20]},bag:null,bank:null,eq:null,own:{sword:[2],bow:[1],staff:[1],body:[2],legs:[2],shield:[2],head:[2],neck:[0],ammo:[0]},g:{},food:4,lamps:[2,0,0],dl:0,dbl:0,coins:1000,runes:[50,0,0],sp:'bolt',rt:-1,frz:0,slow:0,poi:0,poiD:0,poiB:-1,frI:0,inv:0,hcd:0,pcd:0,arm:0,n9:0,gw:0,wp:'sword',tgt:-1,pop:-1,at:null,cd:0,ecd:0,flag:-1,helped:0,help:-1,hpT:0,hit:0,act:0,ak:'',warp:0,rdy:0,glow:0,gn:4,s:{pops:0,pts:0,ko:0,down:0,help:0,dmg:0},
       ai:{sty:['sword','bow','staff'][i%3],role:['run','guard','run','fight','fight'][i%5],nx:0,q:.75+S.r()*.25}};
       S.F.push(f);if(h)kit80(f);gear80(f);f.hp=f.max;const y=(i-(S.size-1)/2)*2;put80(f,(t?1:-1)*AR80.BX,y);f.face=t?-Math.PI/2:Math.PI/2}
     const c=S.F.find(f=>f.team===t&&!f.bot)||S.F.find(f=>f.team===t);c.cap=1}
@@ -19302,16 +19306,16 @@ const lvl80=(f,s)=>lv80(f.xp[s]);
 /* ---------- a real player's things: 28 places in the bag, what they wear, and a bank with no end to it ----------
    A thing is written as a short word: sword3, body0, neck2, food, rune1, lamp2, dl (double XP lamp). Runes and lamps pile up in one
    place in the bag, everything else takes a place each, as in the main game. Computer players keep simple counts instead. */
-const WS80=['sword','bow','staff'],EQ80=['weapon','body','legs','shield','neck','ammo'],stk80=k=>/^(rune|lamp|dl)/.test(k);
+const WS80=['sword','bow','staff'],EQ80=['weapon','body','legs','shield','head','neck','ammo'],stk80=k=>/^(rune|lamp|dl)/.test(k);
 const key80=L=>L.k==='l'?'lamp'+L.t:L.k==='d'?'dl':L.k==='f'?'food':L.k==='r'?'rune'+L.t:L.s+L.t;
-const thing80=k=>{const m=/^(sword|bow|staff|neck|ammo|rune|lamp|body|legs|shield)([0-5])$/.exec(k)||/^(sword|bow|staff)([6-8])$/.exec(k)||/^(body|legs|shield)([6-9]|1\d|2[01])$/.exec(k);if(m&&+m[2]>5&&SP3.includes(m[1])&&!SET80[m[2]-6])return null;return k==='food'?{k:'f'}:k==='dl'?{k:'d',t:0}:!m?null:m[1]==='rune'?{k:'r',t:+m[2]}:m[1]==='lamp'?{k:'l',t:+m[2]}:m[1]==='neck'?{k:'n',s:'neck',t:+m[2]}:{k:WS80.includes(m[1])||m[1]==='ammo'?'w':'a',s:m[1],t:+m[2]}};
+const thing80=k=>{const m=/^(sword|bow|staff|neck|ammo|rune|lamp|body|legs|shield|head)([0-5])$/.exec(k)||/^(sword|bow|staff)([6-8])$/.exec(k)||/^(body|legs|shield|head)([6-9]|1\d|2[01])$/.exec(k);if(m&&+m[2]>5&&arm80s(m[1])&&!has80s(m[2]-6,m[1]))return null;return k==='food'?{k:'f'}:k==='dl'?{k:'d',t:0}:!m?null:m[1]==='rune'?{k:'r',t:+m[2]}:m[1]==='lamp'?{k:'l',t:+m[2]}:m[1]==='neck'?{k:'n',s:'neck',t:+m[2]}:{k:WS80.includes(m[1])||m[1]==='ammo'?'w':'a',s:m[1],t:+m[2]}};
 const eqs80=L=>L&&L.s?WS80.includes(L.s)?'weapon':L.s:null;
 /* the level a thing needs, or null if you can use it now */
 const lv80of=(f,s)=>f.lv?f.lv[s]:lvl80(f,s);
-/* what a set asks for: one level for the light ones, two for a god's armour, and a god's own weapon only its own skill (REQ covers the rest). Two hands: a god's weapon leaves no room for a shield, but every god's set has a hat instead */
-const rq80=L=>L.t>5?SP3.includes(L.s)?SET80[L.t-6].rq||[['def',AR80.REQ.def[6]]]:[[L.s,75]]:null,two80=k=>{const L=k&&thing80(k);return !!(L&&WS80.includes(L.s)&&L.t>5)},hat80=t=>t>5&&!!SET80[t-6].hat;
-function need80(f,L){if(!L||!L.s)return null;const R=rq80(L);if(R){for(const[sk,l]of R)if(l>lv80of(f,sk))return{sk,l};return null}const sk=L.s==='body'||L.s==='legs'||L.s==='shield'?'def':L.s,q=AR80.REQ[sk];return q&&q[L.t]>lv80of(f,sk)?{sk,l:q[L.t]}:null}
-function kit80(f){f.bag=Array(28).fill(null);f.bank={};f.eq={weapon:'sword2',body:'body2',legs:'legs2',shield:'shield2',ammo:'ammo0'};bag80(f,'bow1');bag80(f,'staff1');bag80(f,'rune0',50);bag80(f,'lamp0',2);bag80(f,'food',4);sync80(f)}
+/* what a set asks for: one level for the light ones, two for a god's armour, and a god's own weapon only its own skill (REQ covers the rest). Two hands: a god's weapon leaves no room for a shield */
+const rq80=L=>L.t>5?arm80s(L.s)?SET80[L.t-6].rq||[['def',AR80.REQ.def[6]]]:[[L.s,75]]:null,two80=k=>{const L=k&&thing80(k);return !!(L&&WS80.includes(L.s)&&L.t>5)};
+function need80(f,L){if(!L||!L.s)return null;const R=rq80(L);if(R){for(const[sk,l]of R)if(l>lv80of(f,sk))return{sk,l};return null}const sk=arm80s(L.s)?'def':L.s,q=AR80.REQ[sk];return q&&q[L.t]>lv80of(f,sk)?{sk,l:q[L.t]}:null}
+function kit80(f){f.bag=Array(28).fill(null);f.bank={};f.eq={weapon:'sword2',body:'body2',legs:'legs2',shield:'shield2',head:'head2',ammo:'ammo0'};bag80(f,'bow1');bag80(f,'staff1');bag80(f,'rune0',50);bag80(f,'lamp0',2);bag80(f,'food',4);sync80(f)}
 /* puts n of a thing in the bag and says how many fitted */
 function bag80(f,k,n){n=n||1;if(stk80(k)){const q=f.bag.find(q=>q&&q[0]===k);if(q){q[1]+=n;return n}const i=f.bag.indexOf(null);if(i<0)return 0;f.bag[i]=[k,n];return n}let c=0;while(c<n){const i=f.bag.indexOf(null);if(i<0)break;f.bag[i]=[k,1];c++}return c}
 const bankin80=(f,k,n)=>{f.bank[k]=(f.bank[k]||0)+(n||1)},bankout80=(f,k)=>{if(--f.bank[k]<=0)delete f.bank[k]};
@@ -19323,23 +19327,23 @@ function sync80(f){f.food=has80(f,'food');f.dl=has80(f,'dl');f.runes=[0,1,2].map
 /* one of something is used up */
 function use80(f,k){if(f.bag){unbag80(f,k);sync80(f)}else if(k==='food')f.food--;else if(k==='dl')f.dl--;else if(k.startsWith('rune'))f.runes[+k[4]]--;else f.lamps[+k[4]]--}
 /* wear what is in this place in the bag; what you had on goes back in its place */
-function wear80(S,f,i){const q=f.bag[i],L=q&&thing80(q[0]),sl=eqs80(L);if(!sl)return false;const n=need80(f,L);if(n){say80(S,name80(L)+' needs '+AR80.SKN[n.sk]+' '+n.l+'.',f.i,'r');return false}if(sl==='shield'&&two80(f.eq.weapon)&&!hat80(L.t)){say80(S,'You need both hands for that weapon, so there is no room for a shield.',f.i,'r');return false}
+function wear80(S,f,i){const q=f.bag[i],L=q&&thing80(q[0]),sl=eqs80(L);if(!sl)return false;const n=need80(f,L);if(n){say80(S,name80(L)+' needs '+AR80.SKN[n.sk]+' '+n.l+'.',f.i,'r');return false}if(sl==='shield'&&two80(f.eq.weapon)){say80(S,'You need both hands for that weapon, so there is no room for a shield.',f.i,'r');return false}
   f.bag[i]=f.eq[sl]?[f.eq[sl],1]:null;f.eq[sl]=q[0];hand80(f);sync80(f);gear80(f);f.cd=Math.max(f.cd,.6);return true}
 /* both hands on a god's weapon: the shield goes in the bag, or the bank if that is full */
-function hand80(f){const k=f.eq.shield;if(k&&two80(f.eq.weapon)&&!hat80(thing80(k).t)){delete f.eq.shield;if(!bag80(f,k))bankin80(f,k)}}
+function hand80(f){const k=f.eq.shield;if(k&&two80(f.eq.weapon)){delete f.eq.shield;if(!bag80(f,k))bankin80(f,k)}}
 /* put on the best of everything you are good enough for, from the bag, and from the bank while it is open */
-function better80b(f,open){const out=[],w=thing80(f.eq.weapon).s,all=k=>SP3.some(s=>f.eq[s]===k)||has80(f,k)>0||open&&f.bank[k]>0;
+function better80b(f,open){const out=[],w=thing80(f.eq.weapon).s,all=k=>PCS80.some(s=>f.eq[s]===k)||has80(f,k)>0||open&&f.bank[k]>0;
   /* a whole set that suits the weapon in hand comes before anything else: the one you have on if it does, else the first */
-  let st=worn80(f);const got=(q,i)=>(q.w===w||!q.w)&&SP3.every(s=>all(s+(i+6))&&!need80(f,{s,t:i+6}));if(st<0||SET80[st].w&&SET80[st].w!==w)st=SET80.findIndex(got);SET80.forEach((q,i)=>{if(got(q,i)&&(st<0||q.g>SET80[st].g))st=i});
+  let st=worn80(f);const got=(q,i)=>(q.w===w||!q.w)&&q.pcs.every(s=>all(s+(i+6))&&!need80(f,{s,t:i+6}));if(st<0||SET80[st].w&&SET80[st].w!==w)st=SET80.findIndex(got);SET80.forEach((q,i)=>{if(got(q,i)&&(st<0||q.g>SET80[st].g))st=i});
   /* odd pieces of a set count as a little less than plain armour of the same grade */
-  const val=L=>L.t<6||!SP3.includes(L.s)?L.t:st===L.t-6?99:grade80(L.t)-.5,two=st>=0&&!SET80[st].hat;/* a set with a shield is worth more than a weapon that leaves no room for it */
-  let wn=f.eq.weapon;for(const sl of EQ80){const old=f.eq[sl];let b=old?val(thing80(old)):-1,k=null;const look=q=>{const L=thing80(q);if(L&&eqs80(L)===sl&&(sl!=='weapon'||L.s===w&&!(two&&L.t>5))&&!(sl==='shield'&&two80(wn)&&!hat80(L.t))&&!need80(f,L)&&val(L)>b){b=val(L);k=q}};f.bag.forEach(q=>q&&look(q[0]));if(open)Object.keys(f.bank).forEach(look);if(k)out.push([sl,k]);if(sl==='weapon')wn=k||old}return out}
+  const val=L=>L.t<6||!arm80s(L.s)?L.t:st===L.t-6?99:grade80(L.t)-.5,two=st>=0&&has80s(st,'shield');/* a set with a shield is worth more than a weapon that leaves no room for it */
+  let wn=f.eq.weapon;for(const sl of EQ80){const old=f.eq[sl];let b=old?val(thing80(old)):-1,k=null;const look=q=>{const L=thing80(q);if(L&&eqs80(L)===sl&&(sl!=='weapon'||L.s===w&&!(two&&L.t>5))&&!(sl==='shield'&&two80(wn))&&!need80(f,L)&&val(L)>b){b=val(L);k=q}};f.bag.forEach(q=>q&&look(q[0]));if(open)Object.keys(f.bank).forEach(look);if(k)out.push([sl,k]);if(sl==='weapon')wn=k||old}return out}
 function best80(S,f,open,quiet){let c=0;const w=thing80(f.eq.weapon).s;for(const[sl,k]of better80b(f,open)){const old=f.eq[sl];if(unbag80(f,k)){if(old)bag80(f,old)}else{bankout80(f,k);if(old)bankin80(f,old)}f.eq[sl]=k;if(sl==='weapon')hand80(f);c++}
   /* and swap the spare weapons in the bag for better ones from the bank */
   if(open)for(const s of WS80){const i=f.bag.findIndex(q=>q&&thing80(q[0]).s===s);if(s===w||i<0)continue;let b=thing80(f.bag[i][0]).t,k=null;for(const q in f.bank){const L=thing80(q);if(L.s===s&&!need80(f,L)&&L.t>b){b=L.t;k=q}}if(k){bankin80(f,f.bag[i][0]);bankout80(f,k);f.bag[i]=[k,1];c++}}
   sync80(f);gear80(f);if(!quiet)say80(S,c?'You are wearing the best you can use.':'You already have your best things on.',f.i,c?'g':'')}
 /* the bag in a sensible order: weapons first, then things to wear, runes, food, and the rest */
-const BORD80=['sword','bow','staff','body','legs','shield','neck','ammo','rune','food','lamp','dl'],bord80a=k=>BORD80.indexOf(k.replace(/\d+$/,''))*20-(+(/\d+$/.exec(k)||[0])[0]);
+const BORD80=['sword','bow','staff','body','legs','shield','head','neck','ammo','rune','food','lamp','dl'],bord80a=k=>BORD80.indexOf(k.replace(/\d+$/,''))*20-(+(/\d+$/.exec(k)||[0])[0]);
 function tidy80(f){const L=f.bag.filter(q=>q).sort((a,b)=>bord80a(a[0])-bord80a(b[0]));f.bag=Array.from({length:28},(_,i)=>L[i]||null);sync80(f)}
 /* packs for the fight: best things on, the best other two weapons, all your runes, then food to the top. The rest goes in the bank, where lamps can still be rubbed */
 function pack80(S,f){for(let i=0;i<28;i++){const q=f.bag[i];if(q){bankin80(f,q[0],q[1]);f.bag[i]=null}}best80(S,f,true,true);const w=thing80(f.eq.weapon).s;
@@ -19352,12 +19356,12 @@ function todo80(f){const o=[];if([0,1,2].some(t=>f.lamps[t]>0||f.bank['lamp'+t]>
 function hold80(S,f,s){if(thing80(f.eq.weapon).s===s)return;let b=-1,bi=-1;f.bag.forEach((q,i)=>{const L=q&&thing80(q[0]);if(L&&L.s===s&&L.t>b&&!need80(f,L)){b=L.t;bi=i}});if(bi<0)say80(S,'There is no '+({sword:'sword',bow:'bow',staff:'staff'})[s]+' you can use in your bag.',f.i,'r');else wear80(S,f,bi)}
 
 /* what you are wearing. Computer players always wear the best thing they own and are good enough to use */
-function gear80(f){const g={};if(f.bag){for(const s of AR80.SLOTS){const k=f.eq[WS80.includes(s)?'weapon':s],L=k&&thing80(k);g[s]=L&&L.s===s?L.t:WS80.includes(s)?Math.max(0,...f.own[s].filter(t=>!need80(f,{s,t}))):0}f.wp=thing80(f.eq.weapon).s}else for(const s of AR80.SLOTS){const sk=s==='body'||s==='legs'||s==='shield'?'def':s,rq=AR80.REQ[sk],l=rq?lvl80(f,sk):99,ok=t=>f.own[s].includes(t)&&(!rq||rq[t]<=l);let b=-1;for(const t of f.own[s])if(ok(t)&&t>b)b=t;g[s]=Math.max(0,b);if(f.set>=0&&SP3.includes(s)&&!need80(f,{s,t:6+f.set}))g[s]=6+f.set}if(!f.bag&&f.gw>5&&f.ai&&!need80(f,{s:f.ai.sty,t:f.gw})){g[f.ai.sty]=f.gw;if(!hat80(g.shield))g.shield=0}
+function gear80(f){const g={};if(f.bag){for(const s of AR80.SLOTS){const k=f.eq[WS80.includes(s)?'weapon':s],L=k&&thing80(k);g[s]=L&&L.s===s?L.t:WS80.includes(s)?Math.max(0,...f.own[s].filter(t=>!need80(f,{s,t}))):0}f.wp=thing80(f.eq.weapon).s}else for(const s of AR80.SLOTS){const sk=arm80s(s)?'def':s,rq=AR80.REQ[sk],l=rq?lvl80(f,sk):99,ok=t=>f.own[s].includes(t)&&(!rq||rq[t]<=l);let b=-1;for(const t of f.own[s])if(ok(t)&&t>b)b=t;g[s]=Math.max(0,b);if(f.set>=0&&has80s(f.set,s)&&!need80(f,{s,t:6+f.set}))g[s]=6+f.set}if(!f.bag&&f.gw>5&&f.ai&&!need80(f,{s:f.ai.sty,t:f.gw})){g[f.ai.sty]=f.gw;g.shield=0}
   const m=60+Math.round(lvl80(f,'def')*1.3),up=m-f.max;f.g=g;f.max=m;if(up>0)f.hp=Math.min(m,f.hp+up);return g}
 /* the best thing a new level lets you put on, in the bag or the bank */
-function better80(f,s,was){let b=-1,r=0;const now=lvl80(f,s),look=k=>{const L=thing80(k);if(!L||!L.s)return;const R=rq80(L);if(R){if(R.some(q=>q[0]===s&&q[1]>was)&&!need80(f,L)&&b<5.5){b=5.5;r=name80(L)}return}const sk=L.s==='body'||L.s==='legs'||L.s==='shield'?'def':L.s,q=AR80.REQ[sk];if(sk===s&&q&&q[L.t]>was&&q[L.t]<=now&&L.t>b){b=L.t;r=name80(L)}};f.bag.forEach(q=>q&&look(q[0]));Object.keys(f.bank).forEach(look);return r}
-/* what the six grades of weapon cost, and what levelling up pays (Russell, 24 Dec: "getting 70 fighting should get ya a level 70"). The levels between two grades pay for the next one: a weapon skill pays for its weapon (and arrows or some runes), Armour for a platebody, platelegs and shield. After the last grade each level pays the same small amount */
-const TP80=[100,300,800,2000,4500,9000],PAY80={sword:1,bow:1.4,staff:1.2,def:2.4};
+function better80(f,s,was){let b=-1,r=0;const now=lvl80(f,s),look=k=>{const L=thing80(k);if(!L||!L.s)return;const R=rq80(L);if(R){if(R.some(q=>q[0]===s&&q[1]>was)&&!need80(f,L)&&b<5.5){b=5.5;r=name80(L)}return}const sk=arm80s(L.s)?'def':L.s,q=AR80.REQ[sk];if(sk===s&&q&&q[L.t]>was&&q[L.t]<=now&&L.t>b){b=L.t;r=name80(L)}};f.bag.forEach(q=>q&&look(q[0]));Object.keys(f.bank).forEach(look);return r}
+/* what the six grades of weapon cost, and what levelling up pays (Russell, 24 Dec: "getting 70 fighting should get ya a level 70"). The levels between two grades pay for the next one: a weapon skill pays for its weapon (and arrows or some runes), Armour for a platebody, platelegs, shield and helm. After the last grade each level pays the same small amount */
+const TP80=[100,300,800,2000,4500,9000],PAY80={sword:1,bow:1.4,staff:1.2,def:2.9};
 function pay80(s,l){const q=AR80.REQ[s];let c=0;for(let t=1;t<6;t++){const a=Math.max(20,q[t-1]);if(q[t]<=20)continue;if(l<q[t])return Math.ceil((c+TP80[t]*Math.max(0,l-a)/(q[t]-a))*PAY80[s]);c+=TP80[t]}return Math.ceil(c*PAY80[s])+(l-q[5])*250}
 /* the grade a player has just become good enough for, by name */
 function tier80(s,b,n){const q=AR80.REQ[s];for(let t=5;t>0;t--)if(q[t]>b&&q[t]<=n)return s==='def'?TN80[t]+' armour':name80({k:'w',s,t});return 0}
@@ -19396,12 +19400,14 @@ function step80(f,ph,dt){f.mv=0;if(f.frz>0||f.st!=='ok'||f.tx===null)return;cons
 const go80=(f,x,y)=>{f.tx=x;f.ty=y};
 
 /* ---------- balloons ---------- */
-const AR80C={w:['sword','bow','staff','ammo'],a:['body','legs','shield']};
+const AR80C={w:['sword','bow','staff','ammo'],a:PCS80};
 /* which set a piece is from: one in five is a god's, the rest are shared out evenly. A god's weapon is the rarest thing in any balloon */
 function pset80(r){const L=SET80.map((q,i)=>i),g=L.filter(i=>SET80[i].god),n=L.filter(i=>!SET80[i].god),P=g.length&&r()<.2?g:n;return P[r()*P.length|0]}
+/* armour from a balloon in the middle: one in four is a piece of a set */
+function parm80(r,T){const s=PCS80[r()*4|0];if(r()>=.25)return{k:'a',s,t:T};const i=pset80(r),P=pcs80(i);return{k:'a',s:P[r()*P.length|0],t:6+i}}
 function god80(r,L){if(L.s!=='ammo'&&GW80[L.s].length&&r()<.07)L.t=6+(r()*GW80[L.s].length|0);return L}
 function loot80(S,mid){const r=S.r,p=r(),pk=a=>a[r()*a.length|0],T=mid?4+(r()<.35?1:0):3;
-  if(mid)return p<.15?{k:'l',t:2}:p<.24?{k:'l',t:1}:p<.32?{k:'d',t:0}:p<.49?{k:'c',t:2}:p<.65?god80(r,{k:'w',s:pk(AR80C.w),t:T}):p<.8?{k:'a',s:pk(AR80C.a),t:r()<.25?6+pset80(r):T}:p<.86?{k:'n',s:'neck',t:3}:{k:'r',t:2};
+  if(mid)return p<.15?{k:'l',t:2}:p<.24?{k:'l',t:1}:p<.32?{k:'d',t:0}:p<.49?{k:'c',t:2}:p<.65?god80(r,{k:'w',s:pk(AR80C.w),t:T}):p<.8?parm80(r,T):p<.86?{k:'n',s:'neck',t:3}:{k:'r',t:2};
   return p<.2?{k:'l',t:0}:p<.26?{k:'l',t:1}:p<.3?{k:'d',t:0}:p<.45?{k:'c',t:r()<.6?0:1}:p<.56?{k:'f'}:p<.67?{k:'w',s:pk(AR80C.w),t:T}:p<.78?{k:'a',s:pk(AR80C.a),t:T}:p<.82?{k:'n',s:'neck',t:1+(r()*2|0)}:{k:'r',t:r()<.5?0:1}}
 /* balloons never stop coming down (Russell, 24 Dec: "it shouldn't be in waves, just constant"). Each one on blue's side has a twin on red's side with the same thing in it. A side that is nearly bare gets its next ones at once, and nothing is added while the ground is full */
 function rain80(S,dt){const r=S.r,last=S.left<16;const add=(x,y,L,big)=>{[x,y]=open80a(x,y,false);S.B.push({i:S.bn++,x:+x.toFixed(2),y:+y.toFixed(2),L,big:big?1:0,t0:+(S.t+2.2+r()*1.2).toFixed(2)})},
@@ -19414,7 +19420,7 @@ function rain80(S,dt){const r=S.r,last=S.left<16;const add=(x,y,L,big)=>{[x,y]=o
 const TN80=['Bronze','Iron','Steel','Damask','Starmetal','Avalon'],BN80=['Pine','Oak','Willow','Maple','Yew','Elder'],SN80=['Wooden','Sapphire','Emerald','Ruby','Diamond','Ember'],NN80=['','Sapphire','Emerald','Ruby'];
 /* the gods' weapons, by the skill they use: grade 6 and up (filled in by modules/play/v100d) */
 const GW80={sword:[],bow:[],staff:[]};
-function name80(L){return L.t>5&&GW80[L.s]?(GW80[L.s][L.t-6]||{}).n||'Weapon':L.t>5&&SP3.includes(L.s)?SET80[L.t-6].n+' '+SET80[L.t-6].p[SP3.indexOf(L.s)]:L.k==='l'?AR80.LAMPN[L.t]+' XP lamp':L.k==='d'?'Double XP lamp':L.k==='c'?AR80.COIN[L.t].toLocaleString('en-GB')+' coins':L.k==='r'?RN80[L.t]+' runes':L.k==='s'?'Spare life':L.k==='f'?'Food':L.k==='n'?NN80[L.t]+' amulet':L.s==='bow'?BN80[L.t]+' longbow':L.s==='staff'?SN80[L.t]+' staff':L.s==='ammo'?TN80[L.t]+' arrows':TN80[L.t]+' '+({sword:'sword',body:'platebody',legs:'platelegs',shield:'shield'})[L.s]}
+function name80(L){return L.t>5&&GW80[L.s]?(GW80[L.s][L.t-6]||{}).n||'Weapon':L.t>5&&arm80s(L.s)?SET80[L.t-6].n+' '+SET80[L.t-6].p[pcs80(L.t-6).indexOf(L.s)]:L.k==='l'?AR80.LAMPN[L.t]+' XP lamp':L.k==='d'?'Double XP lamp':L.k==='c'?AR80.COIN[L.t].toLocaleString('en-GB')+' coins':L.k==='r'?RN80[L.t]+' runes':L.k==='s'?'Spare life':L.k==='f'?'Food':L.k==='n'?NN80[L.t]+' amulet':L.s==='bow'?BN80[L.t]+' longbow':L.s==='staff'?SN80[L.t]+' staff':L.s==='ammo'?TN80[L.t]+' arrows':TN80[L.t]+' '+({sword:'sword',body:'platebody',legs:'platelegs',shield:'shield',head:'helm'})[L.s]}
 /* everything goes straight into your bank. There is no limit on any of it */
 function give80(f,L,n){if(!f.bag&&L.t>5){f.coins+=1500;return}if(f.bag&&L.k!=='c'){bankin80(f,key80(L),n||(L.k==='f'?3:L.k==='r'?40:1));return}if(L.k==='l')f.lamps[L.t]+=n||1;else if(L.k==='d')f.dl+=n||1;else if(L.k==='c')f.coins+=AR80.COIN[L.t];else if(L.k==='f')f.food+=n||3;else if(L.k==='r')f.runes[L.t]+=n||40;else if(!f.own[L.s].includes(L.t)){f.own[L.s].push(L.t);gear80(f)}}
 function pop80(S,f,b){const L=b.L,lk=need80(f,L),m=name80(L)+(L.k==='f'?' x3':L.k==='r'?' x40':'')+(lk?', needs '+AR80.SKN[lk.sk]+' '+lk.l:'');give80(f,L);
@@ -19422,9 +19428,11 @@ function pop80(S,f,b){const L=b.L,lk=need80(f,L),m=name80(L)+(L.k==='f'?' x3':L.
 
 /* ---------- the shop ---------- */
 /* everything there is, with what it costs. You sell for half */
+/* what the pieces of a set cost, for three pieces and for four */
+const PR80={3:[5000,3500,3500],4:[4500,3000,2500,2000]};
 const SHOP80=(()=>{const L=[],P=TP80;const add=(tab,L1,n,c)=>L.push({id:L1.k+(L1.s||'')+(L1.t===undefined?'':L1.t),tab,L:L1,n,c});
   for(const s of['sword','bow','staff'])for(let t=0;t<6;t++)add('w',{k:'w',s,t},1,P[t]);for(let t=0;t<6;t++)add('w',{k:'w',s:'ammo',t},1,P[t]*.4);
-  for(const s of['body','legs','shield'])for(let t=0;t<6;t++)add('a',{k:'a',s,t},1,P[t]*(s==='body'?1:.7));for(let t=1;t<4;t++)add('a',{k:'n',s:'neck',t},1,[0,600,2000,5000][t]);SET80.forEach((_,i)=>SP3.forEach(s=>add('s',{k:'a',s,t:6+i},1,s==='body'?5000:3500)));
+  for(const s of PCS80)for(let t=0;t<6;t++)add('a',{k:'a',s,t},1,P[t]*(s==='body'?1:s==='head'?.5:.7));for(let t=1;t<4;t++)add('a',{k:'n',s:'neck',t},1,[0,600,2000,5000][t]);SET80.forEach((_,i)=>pcs80(i).forEach((s,j,P)=>add('s',{k:'a',s,t:6+i},1,PR80[P.length][j])));
   for(let t=0;t<3;t++)add('m',{k:'r',t},1,[5,18,50][t]);for(let t=0;t<3;t++)add('o',{k:'l',t},1,[600,1700,3800][t]);add('o',{k:'d',t:0},1,2500);add('o',{k:'f'},1,30);add('o',{k:'s'},1,10000);return L.map(q=>Object.assign(q,{c:Math.round(q.c)}))})();
 const price80=k=>{const q=SHOP80.find(q=>key80(q.L)===k);return q?Math.max(1,Math.round(q.c/2)):0};
 /* n of something from the shop. It goes in your bag, or in the bank if the bag is full */
@@ -19432,12 +19440,12 @@ function buy80(S,f,id,n){const q=SHOP80.find(q=>q.id===id);if(!q)return false;n=
   if(q.L.k==='s'){S.lives[f.team]+=n;if(!f.bot)say80(S,f.name+' bought the team '+(n>1?n+' spare lives':'a spare life')+'!',f.team?'t1':'t0','g')}
   else if(f.bag){const k=key80(q.L),m=bag80(f,k,n);if(m<n){bankin80(f,k,n-m);say80(S,'Your bag is full, so '+(m?'the rest':'it')+' went to the bank.',f.i)}sync80(f);gear80(f)}else give80(f,q.L,n);if(!f.bot)S.ev.push({k:'buy',i:f.i,m:name80(q.L)+(n>1?' x'+n:'')});return true}
 /* the pieces of a set you do not have yet, and what they come to */
-const ks80=i=>SP3.map(s=>s+(6+i)).concat(SET80[i].wk||[]),miss80=(f,i)=>ks80(i).filter(k=>!EQ80.some(s=>f.eq[s]===k)&&!has80(f,k)&&!f.bank[k]),sh80=k=>SHOP80.find(q=>key80(q.L)===k),mcost80=(f,i)=>miss80(f,i).reduce((a,k)=>a+sh80(k).c,0);
+const ks80=i=>pcs80(i).map(s=>s+(6+i)).concat(SET80[i].wk||[]),miss80=(f,i)=>ks80(i).filter(k=>!EQ80.some(s=>f.eq[s]===k)&&!has80(f,k)&&!f.bank[k]),sh80=k=>SHOP80.find(q=>key80(q.L)===k),mcost80=(f,i)=>miss80(f,i).reduce((a,k)=>a+sh80(k).c,0);
 function sell80(S,f,k,n){const c=price80(k);if(!c)return;let m=0;n=clamp(n|0||1,1,1e6);while(m<n&&unbag80(f,k))m++;if(!m)return;f.coins+=c*m;sync80(f);gear80(f);S.ev.push({k:'sell',i:f.i,c:c*m})}
 /* a computer player spends its money on its own weapon first, then armour */
 function botShop80(S,f){const sk=f.ai.sty;/* about a third of them save up for a set once they have a fair weapon */if(f.ai.ws===undefined){const o=SET80.map((q,i)=>i).filter(i=>SET80[i].w===sk&&!SET80[i].god);f.ai.ws=S.r()<.35?o[S.r()*o.length|0]:-1}const sv=f.ai.ws>=0&&!(f.set>=0);if(sv&&f.coins>=12000&&!need80(f,{s:'body',t:6+f.ai.ws})){f.coins-=12000;f.set=f.ai.ws;gear80(f);return}
-  /* the best of them can go on to a god's weapon, and then the armour */{const G=SET80.map((q,i)=>i).filter(i=>SET80[i].god&&SET80[i].w===sk);if(G.length&&f.ai.gd===undefined)f.ai.gd=S.r()<.5?G[S.r()*G.length|0]:-1;const i=f.ai.gd;if(i>=0&&G.length){const c=k=>sh80(k).c,wk=SET80[i].wk[0],pc=SP3.map(s=>s+(6+i)),pa=pc.reduce((a,k)=>a+c(k),0);
-    if(!(f.gw>5)&&f.coins>=c(wk)&&!need80(f,thing80(wk))){f.coins-=c(wk);f.gw=thing80(wk).t;gear80(f);return}if(f.gw>5&&f.set!==i&&f.coins>=pa&&!need80(f,thing80(pc[0]))){f.coins-=pa;f.set=i;gear80(f);return}}}for(const s of[sk,'body','legs','shield',sk==='bow'?'ammo':'neck']){const rs=AR80.REQ[s==='body'||s==='legs'||s==='shield'?'def':s],l=lvl80(f,s===sk?sk:'def'),have=Math.max(...f.own[s]);for(let t=s==='neck'?3:5;t>have;t--){if(rs&&rs[t]>l+8||SP3.includes(s)&&(f.set>=0||sv&&t>3))continue;const q=SHOP80.find(q=>q.L.s===s&&q.L.t===t);if(q&&f.coins>=q.c){buy80(S,f,q.id);return}}}if(sk==='staff'&&f.coins>=200&&f.runes[0]<40)buy80(S,f,'r0',20)}
+  /* the best of them can go on to a god's weapon, and then the armour */{const G=SET80.map((q,i)=>i).filter(i=>SET80[i].god&&SET80[i].w===sk);if(G.length&&f.ai.gd===undefined)f.ai.gd=S.r()<.5?G[S.r()*G.length|0]:-1;const i=f.ai.gd;if(i>=0&&G.length){const c=k=>sh80(k).c,wk=SET80[i].wk[0],pc=pcs80(i).map(s=>s+(6+i)),pa=pc.reduce((a,k)=>a+c(k),0);
+    if(!(f.gw>5)&&f.coins>=c(wk)&&!need80(f,thing80(wk))){f.coins-=c(wk);f.gw=thing80(wk).t;gear80(f);return}if(f.gw>5&&f.set!==i&&f.coins>=pa&&!need80(f,thing80(pc[0]))){f.coins-=pa;f.set=i;gear80(f);return}}}for(const s of[sk,'body','legs','shield','head',sk==='bow'?'ammo':'neck']){const rs=AR80.REQ[arm80s(s)?'def':s],l=lvl80(f,s===sk?sk:'def'),have=Math.max(...f.own[s]);for(let t=s==='neck'?3:5;t>have;t--){if(rs&&rs[t]>l+8||arm80s(s)&&(f.set>=0&&has80s(f.set,s)||f.gw>5&&s==='shield'||sv&&t>3))continue;const q=SHOP80.find(q=>q.L.s===s&&q.L.t===t);if(q&&f.coins>=q.c){buy80(S,f,q.id);return}}}if(sk==='staff'&&f.coins>=200&&f.runes[0]<40)buy80(S,f,'r0',20)}
 
 /* ---------- powering up ---------- */
 function train80(S,f,dt){if(f.dbl>0)f.dbl=Math.max(0,f.dbl-dt);if(!f.at)return;const s=f.at,p=stand80(f,s);if(Math.hypot(f.x-p[0],f.y-p[1])>.4){if(f.tx===null)go80(f,p[0],p[1]);return}
@@ -19454,7 +19462,7 @@ function lampUse80(S,f,t,s){if(!(f.lamps[t]>0)||!AR80.SKS.includes(s))return fal
 /* ---------- fighting ---------- */
 function act80(f,k){f.act++;f.ak=k}
 const pow80=f=>{const s=f.wp,l=lvl80(f,s),t=Math.min(6,f.g[s]|0);return{l,t,max:8+l*.3+t*1.8+f.g.neck*1.2+(s==='bow'?f.g.ammo:0),atk:l*.6+t*5+f.g.neck*2}};
-const def80=f=>lvl80(f,'def')*.5+(grade80(f.g.body)*2+grade80(f.g.legs)*1.5+grade80(f.g.shield))*1.6;
+const def80=f=>lvl80(f,'def')*.5+(grade80(f.g.body)*1.8+grade80(f.g.legs)*1.3+grade80(f.g.shield)*.8+grade80(f.g.head)*.6)*1.6;
 function odds80(a,b){return clamp(.68+(pow80(a).atk-def80(b))*.007,.25,.93)}
 /* which runes a cast would use: the ones you picked if you can, else the best you have and are good enough for. 0 stone, 1 silver, 2 gold, -1 none */
 function rune80(f){const l=lvl80(f,'staff'),ok=t=>f.runes[t]>0&&l>=RL80[t];if(f.rt>=0&&ok(f.rt))return f.rt;for(let t=2;t>=0;t--)if(ok(t))return t;return-1}
@@ -19910,10 +19918,10 @@ function place80(){const g=new THREE.Group(),L=[];
 const CL80={idle:'Idle_Loop',run:'Jog_Fwd_Loop',s1:'Sword_Regular_A',s2:'Sword_Regular_B',bow:'Pistol_Shoot',staff:'Spell_Simple_Shoot',use:'Interact',down:'Death01',hit:'Hit_Chest',cheer:'Dance_Loop',si:'Sword_Idle'};
 function look80(f){if(f.look){const L=mig36(f.look);if(L.hat)L.hat=0;return L}const o={x:f.i*13+5,y:f.i*7+3,n:f.name,fem:f.fem,skin:SKIN36[(f.i*3+f.team)%6],hair:HAIR36[(f.i*5+2)%8],top:TC80[f.team],legs:'#7a4a2a',face:{beard:f.i%4===0}};let L;try{L=kitLook37(o,'folk')}catch(e){L=mig36({g:f.fem?'f':'m'})}L.hat=0;return L}
 /* what a fighter looks like depends on this: change it and the figure is made again */
-const lk80=f=>{const w=worn80(f);return w>=0?w:-1-Math.min(5,f.g.body|0)};
+const lk80=f=>{const w=worn80(f);return w>=0?w:-1-Math.min(5,f.g.body|0)-6*(f.g.head|0)};
 function body80(f){const L=look80(f),col=TC80[f.team],W=worn80(f),Q=W<0||SET80[W].ik?null:SET80[W].id,NI=W>=0&&SET80[W].ik,eq={body:'ar80b',legs:'ar80l'};/* a whole set changes how you look, still in your team's colour: robes and a pointed hat, a jerkin and hood, or plate with the set's own helmet *//* everyone wears their team's colour. These two pieces exist only while the figure is being dressed: they are never items in the game */
   ITEMS.ar80b={n:'Team platebody',col,slot:'body'};ITEMS.ar80l={n:'Team platelegs',col:TD80[f.team],slot:'legs'};const dye=f.team?1:6;if(Q==='merlin'){Object.assign(L,{top:2,legs:2,tc:dye,lc:dye,hat:HAT36.findIndex(q=>q[0]==='wizard'),hatc:dye});delete eq.body;delete eq.legs}else if(Q==='robin'){ITEMS.ar80b.n='Team leather body';ITEMS.ar80l.n='Team leather chaps';ITEMS.ar80h={n:'Team leather coif',col,slot:'head'};eq.head='ar80h'}else if(Q){ITEMS.ar80h={n:Q==='boud'?'Team horns':Q==='lance'?'Team full helm':'Team crown',col:SET80[W].c,slot:'head'};eq.head='ar80h';ITEMS.ar80l.col=SET80[W].c}
-  /* the metal shows in its shape (shoulders, stars, plumes), the team in its colour. A set with a look of its own is worn as it is, with a cape in the team's colour */if(NI){for(const k of NI){const d=ITEMS[IID[k]];if(d)eq[d.slot]=IID[k]}ITEMS.ar80c={n:'Team cape',ic:'cape',col,slot:'cape'};eq.cape='ar80c';if(SET80[W].boots)eq.feet=IID[SET80[W].boots]}else if(!Q){ITEMS.ar80b.key='bo'+Math.min(5,Math.max(0,f.g.body|0))}
+  /* the metal shows in its shape (shoulders, stars, plumes), the team in its colour. A set with a look of its own is worn as it is, with a cape in the team's colour */if(NI){for(const k of NI){const d=ITEMS[IID[k]];if(d)eq[d.slot]=IID[k]}ITEMS.ar80c={n:'Team cape',ic:'cape',col,slot:'cape'};eq.cape='ar80c';if(SET80[W].boots)eq.feet=IID[SET80[W].boots]}else if(!Q){ITEMS.ar80b.key='bo'+Math.min(5,Math.max(0,f.g.body|0));const h=f.g.head|0,k=h>5&&SET80[h-6].ik;if(k)eq.head=IID[k[pcs80(h-6).indexOf('head')]];else if(h){ITEMS.ar80h={n:'Team full helm',key:'he'+Math.min(5,h),col,slot:'head'};eq.head='ar80h'}}
   let root;try{root=ch29Make(L,eq)}finally{delete ITEMS.ar80b;delete ITEMS.ar80l;delete ITEMS.ar80h;delete ITEMS.ar80c}
   root.updateMatrixWorld(true);const bb=new THREE.Box3();root.traverse(o=>{if(o.isSkinnedMesh){o.geometry.computeBoundingBox();bb.union(o.geometry.boundingBox)}});root.scale.setScalar(1.95/Math.max(.1,bb.max.y-bb.min.y));
   const g=new THREE.Group();g.add(root);const mx=new THREE.AnimationMixer(root),ac={},C=ch29Clips(L.g);for(const k in CL80){const c=C.find(q=>q.name===CL80[k]);if(!c)continue;const a=ac[k]=mx.clipAction(c);if(!/_Loop$|_Idle$/.test(c.name)){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true}}
@@ -19922,7 +19930,7 @@ function body80(f){const L=look80(f),col=TC80[f.team],W=worn80(f),Q=W<0||SET80[W
   /* the block of ice round someone who is frozen */
   const ice=new THREE.Mesh(R80.ig||(R80.ig=new THREE.IcosahedronGeometry(1,0)),R80.im||(R80.im=new THREE.MeshPhongMaterial({color:LIN('#a8e6ff'),transparent:true,opacity:.55,shininess:120,specular:0xffffff,flatShading:true,depthWrite:false})));ice.scale.set(.75,1.25,.75);ice.position.y=1;ice.visible=false;g.add(ice);const goo=disc80(.95,R80.gm||(R80.gm=new THREE.MeshBasicMaterial({color:LIN('#7a4f28'),transparent:true,opacity:.7,depthWrite:false})),0,.08,0);goo.visible=false;g.add(goo);
   V80.sc.add(g);return{set:lk80(f),g,ice,goo,pt:0,root,mx,ac,cur:'',tag,tc,tk:'',ring,wk:'',held:[],x:f.x,y:f.y,face:f.face,act:f.act,warp:f.warp,one:0,st:'ok',sw:0}}
-function arm80(f,v){const w=f.wp,t=f.g[w]|0,sh=w==='sword'&&!hat80(f.g.shield|0)&&t<6?grade80(f.g.shield|0):-1,k=w+t+'/'+sh;if(v.wk===k)return;v.wk=k;v.held.forEach(m=>m.parent&&m.parent.remove(m));v.held=[];const N=v.root.userData.c29.by,sc=1/v.root.scale.x;
+function arm80(f,v){const w=f.wp,t=f.g[w]|0,sh=w==='sword'&&f.g.shield>0&&t<6?grade80(f.g.shield|0):-1,k=w+t+'/'+sh;if(v.wk===k)return;v.wk=k;v.held.forEach(m=>m.parent&&m.parent.remove(m));v.held=[];const N=v.root.userData.c29.by,sc=1/v.root.scale.x;
   const put=(id,pl)=>{const it=ITEMS[id];if(!it)return;const key=it.magic&&!it.g6&&typeof staffKey44==='function'?staffKey44(it):kpFor26(it),b=N[pl.bone];if(!key||!b||!KP26.t[key])return;const m=kpMake26(key,it);if(!m)return;const at=KPA29[key]||pl;m.rotation.set(...at.rot);m.position.set(...at.pos);m.scale.multiplyScalar(sc*.98);b.add(m);v.held.push(m)};
   put(IID[gid80(w,t)],w==='bow'?KPU29.bow:KPU29.weapon);if(sh>=0)put(IID['sh'+sh],KPU29.shield)}
 function tag80(f,v,me,ph){const fight=ph==='flags'||ph==='final',hp=fight?Math.ceil(f.hp/f.max*40):-1,k=[f.name,hp,f.st,me,f.bot,f.flag].join();if(k===v.tk)return;v.tk=k;const g=v.tc.getContext('2d');g.clearRect(0,0,256,80);g.font='700 30px Nunito,sans-serif';g.textAlign='center';g.textBaseline='middle';const nm=f.name,w=Math.min(236,g.measureText(nm).width+(f.bot?58:30));
@@ -20129,7 +20137,7 @@ const BT80=(a,v,h,c,o)=>'<button data-r="'+a+'"'+(v!==undefined&&v!==null?' data
 const PH80={loot:['Pop balloons','Tap one to run and pop it. It all goes in your bank'],power:['Power up','Each level pays coins for better gear'],flags:['Fight for the flags','Theirs 5, middle 3. Carry them to your blue home'],final:['Last team standing','Stay inside the ring']};
 const heart80=(n,t)=>n>6?'<span class="hp80" title="Spare lives"><i style="background:'+TC80[t]+'"></i> x'+n+'</span>':'<span class="hp80" title="Spare lives">'+('<i style="background:'+TC80[t]+'"></i>').repeat(Math.min(n,8))+'</span>';
 const it80=k=>{const d=IID[k];try{return d==null?'':icon(d)}catch(e){return''}};
-const gid80=(s,t)=>t>5&&GW80[s]?GW80[s][t-6].k:s==='sword'?'sw'+t:s==='bow'?'lb'+t:s==='staff'?'st'+t:s==='body'?'bo'+t:s==='legs'?'le'+t:s==='shield'?'sh'+t:s==='ammo'?'ar'+t:'amu'+(t-1);
+const gid80=(s,t)=>t>5&&GW80[s]?GW80[s][t-6].k:s==='sword'?'sw'+t:s==='bow'?'lb'+t:s==='staff'?'st'+t:s==='body'?'bo'+t:s==='legs'?'le'+t:s==='shield'?'sh'+t:s==='head'?'he'+t:s==='ammo'?'ar'+t:'amu'+(t-1);
 const lv80f=(f,s)=>f.lv&&!A80.host?f.lv[s]:lvl80(f,s);
 const SV80=d=>'<svg viewBox="0 0 24 24">'+d+'</svg>',TB80={bank:['Bank','<path d="M3 9l9-5 9 5zM5 9v9M10 9v9M14 9v9M19 9v9M3 20h18"/>'],shop:['Shop','<path d="M4 10h16v10H4zM3 10l2-6h14l2 6M9 20v-6h6v6"/>'],team:['Team','<circle cx="8.5" cy="8" r="3.2"/><path d="M2.500 19c.6-4 3-6 6-6s5.400 2 6 6M15 5.200a3 3 0 0 1 0 5.800M17.500 13.500c2.200.8 3.600 2.700 4 5.500"/>']};
 /* the side menu is drawn with the main game's own names and pictures, so its look comes from the same place */
@@ -20170,15 +20178,15 @@ const SPIC80={};function setPic80(s,i){const id=s+i;if(SPIC80[id])return SPIC80[
   else if(bw){for(const x of[46,62,78]){P([[x,14],[x+8,14],[x+8,50],[x,50]],'#e8d8b0');P([[x-5,10],[x+13,10],[x+9,28],[x-1,28]],'#e0483a')}P([[34,44],[94,44],[84,116],[46,116]]);P([[34,44],[94,44],[92,58],[36,58]],'#7a4a2a')}
   else{g.beginPath();g.moveTo(22,24);g.quadraticCurveTo(64,8,106,24);g.quadraticCurveTo(108,88,64,118);g.quadraticCurveTo(20,88,22,24);g.fillStyle=q.c;g.fill();g.stroke();P([[64,34],[74,56],[96,60],[78,74],[82,98],[64,84],[46,98],[50,74],[32,60],[54,56]],gold)}
   return SPIC80[id]=c.toDataURL()}
-const pic80s=(s,i)=>{const q=SET80[i],k=q.ik&&q.ik[SP3.indexOf(s)];return k?it80(k):setPic80(s,i)};
-const item80=k=>{const L=thing80(k);return!L?'':L.t>5&&SP3.includes(L.s)?pic80s(L.s,L.t-6):L.s?it80(gid80(L.s,L.t)):L.k==='f'?it80('bread'):L.k==='l'?picURL80('l',LS80[L.t]):picURL80(L.k,L.k==='d'?'':L.t)};
+const pic80s=(s,i)=>{const q=SET80[i],k=q.ik?q.ik[q.pcs.indexOf(s)]:'s87_'+q.id+'_'+s;return k?it80(k):setPic80(s,i)};
+const item80=k=>{const L=thing80(k);return!L?'':L.t>5&&arm80s(L.s)?pic80s(L.s,L.t-6):L.s?it80(gid80(L.s,L.t)):L.k==='f'?it80('bread'):L.k==='l'?picURL80('l',LS80[L.t]):picURL80(L.k,L.k==='d'?'':L.t)};
 const slot80=(q,at,cl,ex)=>{const L=q&&thing80(q[0]);return'<button class="slot '+(cl||'')+'" '+at+(L?' title="'+esc(name80(L))+'" aria-label="'+esc(name80(L))+(q[1]>1?', '+q[1]:'')+'"':' tabindex="-1"')+'>'+(L?'<img alt="" src="'+item80(q[0])+'">'+(q[1]>1?'<b>'+pshort(q[1])+'</b>':''):'')+(ex||'')+'</button>'};
 const coin80=f=>'<span class="w22"><img alt="" src="'+icon(IID.coins)+'">'+fnum(f.coins)+'</span>';
 const no80=(f,k)=>need80(f,thing80(k))?'no80':'';
 function bagP80(f,ph){return'<h3>Bag <span class="mut">'+f.bag.filter(q=>q).length+' / 28</span>'+coin80(f)+'</h3><div class="row" style="margin:0 0 8px">'+(ph==='power'?'<button class="go" data-r="pack">Pack for me</button>':'')+'<button class="go" data-r="tidy">Tidy up</button></div><div class="grid">'+f.bag.map((q,i)=>slot80(q,'data-r="it" data-v="'+i+'"',q?no80(f,q[0]):'')).join('')+'</div><p class="mut" style="margin:6px 0 0">Tap to wield, wear, eat or rub. Hold (or right-click) for details.'+(ph==='power'?'':' In a fight you only have what is in here.')+'</p>'}
 /* how far you are with a set, and what it does */
-function setLine80(f){let b=-1,n=0;SET80.forEach((q,i)=>{const c=SP3.filter(s=>f.eq[s]===s+(6+i)).length;if(c>n){n=c;b=i}});if(b<0)return'';const q=SET80[b],on=set80(f)===q.id;return'<p class="se80'+(on?' on':'')+'"><b>'+esc(q.n)+' set: '+(n<3?n+' of 3':on?'working':'needs a '+(q.w==='sword'?'sword or club':q.w)+' in hand')+'</b>'+q.d+'.</p>'}
-function gearP80(f,ph){const w=pow80(f);return'<h3>Gear</h3><div class="eq">'+[null,'neck','ammo','weapon','body','shield',null,'legs',null].map(k=>k?slot80(f.eq[k]?[f.eq[k],1]:null,'data-r="uneq" data-v="'+k+'"','','<em>'+(k==='shield'&&f.eq[k]&&hat80(thing80(f.eq[k]).t)?'hat':k)+'</em>'):'<span></span>').join('')+'</div>'+setLine80(f)+'<div class="row" style="margin:8px 0"><button class="go" data-r="best">Wear my best</button></div>'+(ph==='power'&&better80b(f,true).length?'<p style="margin:0 0 6px"><b>You have something better: '+better80b(f,true).map(q=>esc(name80(thing80(q[1])))).join(', ')+'.</b></p>':'')+'<p class="mut" style="margin:0">Hits up to '+Math.round(w.max)+'. Accuracy '+Math.round(w.atk)+'. Defence '+Math.round(def80(f))+'. Health '+f.max+'.</p><p class="mut" style="margin:6px 0 0">Swords beat bows, bows beat staffs, and staffs beat swords.</p>'}
+function setLine80(f){let b=-1,n=0;SET80.forEach((q,i)=>{const c=q.pcs.filter(s=>f.eq[s]===s+(6+i)).length;if(c>n){n=c;b=i}});if(b<0)return'';const q=SET80[b],on=set80(f)===q.id;return'<p class="se80'+(on?' on':'')+'"><b>'+esc(q.n)+' set: '+(n<q.pcs.length?n+' of '+q.pcs.length:on?'working':'needs a '+(q.w==='sword'?'sword or club':q.w)+' in hand')+'</b>'+q.d+'.</p>'}
+function gearP80(f,ph){const w=pow80(f);return'<h3>Gear</h3><div class="eq">'+['neck','head','ammo','weapon','body','shield',null,'legs',null].map(k=>k?slot80(f.eq[k]?[f.eq[k],1]:null,'data-r="uneq" data-v="'+k+'"','','<em>'+k+'</em>'):'<span></span>').join('')+'</div>'+setLine80(f)+'<div class="row" style="margin:8px 0"><button class="go" data-r="best">Wear my best</button></div>'+(ph==='power'&&better80b(f,true).length?'<p style="margin:0 0 6px"><b>You have something better: '+better80b(f,true).map(q=>esc(name80(thing80(q[1])))).join(', ')+'.</b></p>':'')+'<p class="mut" style="margin:0">Hits up to '+Math.round(w.max)+'. Accuracy '+Math.round(w.atk)+'. Defence '+Math.round(def80(f))+'. Health '+f.max+'.</p><p class="mut" style="margin:6px 0 0">Swords beat bows, bows beat staffs, and staffs beat swords.</p>'}
 const SC80={sword:'#D93A2B',bow:'#5E9E4A',staff:'#7B5CC4',def:'#2E86C1',cook:'#C77F12'};
 const ring80s=(s,n,l,p,w,r,v,on,off)=>'<button class="t8'+(on?' tr80':'')+'" data-r="'+r+'" data-v="'+v+'" style="--c:'+SC80[s]+'"'+(off?' disabled':'')+' aria-label="'+n+' '+l+'"><span class="r8"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="26"></circle><circle class="f8" cx="30" cy="30" r="26" style="stroke-dasharray:163.4;stroke-dashoffset:'+(163.4*(1-p)).toFixed(1)+'"></circle></svg><img alt="" src="'+it80({sword:'sw2',bow:'lb1',staff:'st1',def:'sh2',cook:'bread'}[s])+'"><b>'+l+'</b></span><span class="n8">'+n+'</span><span class="w8">'+w+'</span></button>';
 const skT80=(f,s,r,v,on,off)=>{const l=lv80f(f,s),a=XPT[l]||0,z=XPT[l+1]||a+1,p=l>=99?1:clamp((f.xp[s]-a)/(z-a),0,1);return ring80s(s,AR80.SKN[s],l,p,on?'Training':l>=99?'Mastered':Math.floor(p*100)+'% to '+(l+1),r,v,on,off)};
@@ -20195,10 +20203,10 @@ function teamP80(f){const S=A80.S;return'<h3>Team <span class="mut">'+S.pts[f.te
     '<div class="list">'+S.F.filter(q=>q.team===f.team).map(q=>'<div class="mt80"><b>'+esc(q.name)+'</b><small>'+(q.st==='ok'?q.flag>=0?'Has a flag':'':q.st==='out'?'Out':'Knocked out')+'</small><i><u style="width:'+Math.round(clamp(q.hp/q.max,0,1)*100)+'%"></u></i></div>').join('')+'</div>'}
 /* ---------- windows: the bank, the shop, rubbing a lamp, one thing up close ---------- */
 const head80=t=>'<div class="row mh" style="justify-content:space-between;flex-wrap:nowrap"><h3>'+t+'</h3><button class="x" data-r="mclose" aria-label="Close">'+XSVG+'</button></div>';
-const ORD80=['sword','bow','staff','ammo','body','legs','shield','neck','rune','lamp','dl','food'],bord80=k=>{const m=/^([a-z]+)(\d*)$/.exec(k);return ORD80.indexOf(m[1])*10-(+m[2]||0)};
+const ORD80=['sword','bow','staff','ammo','body','legs','shield','head','neck','rune','lamp','dl','food'],bord80=k=>{const m=/^([a-z]+)(\d*)$/.exec(k);return ORD80.indexOf(m[1])*10-(+m[2]||0)};
 function bankM80(f,ph){const op=ph==='power',ids=Object.keys(f.bank).sort((a,b)=>bord80(a)-bord80(b)),d=op?'':' disabled';return head80('Bank <span class="mut">'+ids.length+' kinds of item</span>')+(op?'<div class="row" style="margin-bottom:6px"><span class="mut">Move</span>'+[1,10,1e9].map(n=>'<button data-r="bq" data-v="'+n+'"'+(A80.bq===n?' class="sel"':'')+'>'+(n>1e6?'All':n)+'</button>').join('')+'<button class="go" data-r="depall">Deposit whole bag</button><button class="go" data-r="best">Wear my best</button><button class="go" data-r="pack">Pack for me</button></div>':'<p class="mut">Everything you pop is kept here. You can take it out when the training starts.</p>')+
     '<div class="two"><div><h3 style="font-size:14px">In the bank</h3><div class="grid bg80">'+(ids.map(k=>slot80([k,f.bank[k]],'data-r="wd" data-v="'+k+'"'+d,no80(f,k))).join('')||'<span class="mut" style="grid-column:1/-1">Empty.</span>')+'</div></div><div><h3 style="font-size:14px">Your bag <span class="mut">'+f.bag.filter(q=>q).length+' / 28</span></h3><div class="grid bg80">'+f.bag.map((q,i)=>slot80(q,'data-r="dep" data-v="'+i+'"'+d,q?no80(f,q[0]):'')).join('')+'</div></div></div>'}
-const about80=(f,L)=>{const n=need80(f,L);return(n?'Needs '+AR80.SKN[n.sk]+' '+n.l+'. ':'')+(L.k==='r'?'For casting spells, from Magic '+RL80[L.t]+'.':L.k==='l'?'Rub it for XP in any skill. It gives more the higher your level.':L.k==='d'?'Twice the XP for one minute.':L.k==='f'?'Heals '+Math.round(20+f.max*.12)+'.':L.k==='s'?'One more life for your team in the finale.':L.t>5&&GW80[L.s]?'Needs both hands. '+GW80[L.s][L.t-6].pw.n+': '+GW80[L.s][L.t-6].pw.d+'.':L.t>5&&SP3.includes(L.s)?'With all three pieces of '+SET80[L.t-6].n+' set on: '+SET80[L.t-6].d.replace(/^./,c=>c.toLowerCase())+'.':L.s==='neck'?'Hit harder and more often.':L.s==='ammo'?'Your bow hits harder.':L.s==='body'||L.s==='legs'||L.s==='shield'?'Harder to hit.':L.s==='sword'?'Beats bows.':L.s==='bow'?'Beats staffs.':'Beats swords.')};
+const about80=(f,L)=>{const n=need80(f,L);return(n?'Needs '+AR80.SKN[n.sk]+' '+n.l+'. ':'')+(L.k==='r'?'For casting spells, from Magic '+RL80[L.t]+'.':L.k==='l'?'Rub it for XP in any skill. It gives more the higher your level.':L.k==='d'?'Twice the XP for one minute.':L.k==='f'?'Heals '+Math.round(20+f.max*.12)+'.':L.k==='s'?'One more life for your team in the finale.':L.t>5&&GW80[L.s]?'Needs both hands. '+GW80[L.s][L.t-6].pw.n+': '+GW80[L.s][L.t-6].pw.d+'.':L.t>5&&arm80s(L.s)?'With all '+({3:'three',4:'four'})[pcs80(L.t-6).length]+' pieces of '+SET80[L.t-6].n+' set on: '+SET80[L.t-6].d.replace(/^./,c=>c.toLowerCase())+'.':L.s==='neck'?'Hit harder and more often.':L.s==='ammo'?'Your bow hits harder.':arm80s(L.s)?'Harder to hit.':L.s==='sword'?'Beats bows.':L.s==='bow'?'Beats staffs.':'Beats swords.')};
 /* one set in the shop: its pictures, what it asks for, what it does and the price of what you still need */
 function setRow80(f,q,i){const m=miss80(f,i),c=mcost80(f,i),R=rq80({s:'body',t:6+i}),lo=R.some(r=>r[1]>lv80f(f,r[0]));return'<div class="sl80"><span>'+ks80(i).map(k=>'<img alt="" src="'+item80(k)+'"'+(m.includes(k)?'':' class="hv80"')+'>').join('')+'</span><div><b>'+esc(q.n)+' set</b><em>'+R.map(r=>AR80.SKN[r[0]]+' '+r[1]).join(', ')+(lo?' needed':'')+'</em><small>'+q.d+'.'+(q.wk?' '+q.wn.replace(/^./,c=>c.toUpperCase())+': '+q.pd+'.':'')+'</small></div>'+(m.length?'<button class="go" data-r="bset" data-v="'+i+'"'+(f.coins>=c?'':' disabled')+' aria-label="Buy '+(m.length<ks80(i).length?'the rest of ':'')+esc(q.n)+' set for '+c+' coins">'+(m.length<ks80(i).length?'Buy rest ':'Buy ')+fnum(c)+'</button>':'<button class="go" data-r="best">Wear</button>')+'</div>'}
 function shopM80(f){const sel=A80.sel,L0=SHOP80.filter(q=>q.tab===A80.st),pk=L=>L.k==='s'?picURL80('s'):item80(key80(L));let h=head80('Camp shop')+'<div class="shb"><span class="shc"><img alt="" src="'+icon(IID.coins)+'"><b>'+fnum(f.coins)+'</b> coins</span><span class="mut">'+(A80.st==='s'?'Wear all of one set to get its power.':'Pick an item, then choose how many.')+'</span></div><div class="row" style="margin:6px 0">'+[['w','Weapons'],['a','Armour'],['s','Sets'],['m','Runes'],['o','Lamps and food']].map(q=>'<button data-r="stab" data-v="'+q[0]+'"'+(A80.st===q[0]?' class="sel"':'')+'>'+q[1]+'</button>').join('')+'</div>';if(A80.st==='s')return h+'<p class="mut" style="margin:0 0 6px">The middle balloons can hold pieces too.</p>'+[['Light: no Armour level needed',q=>q.light],['Strong',q=>!q.light&&!q.god],['Gods: the best there is',q=>q.god]].map(([t,ok],i)=>'<h3 class="gt">'+t+'</h3>'+(i===2?'<p class="mut" style="margin:0 0 4px">Their weapons need both hands and only the one skill at 75. Each has a power you let loose with the round button in a fight.</p>':'')+'<div class="list">'+SET80.map((q,i)=>ok(q)?setRow80(f,q,i):'').join('')+'</div>').join('');h+='<div class="two"><div><h3 class="gt">For sale</h3><div class="grid sg">'+
@@ -24730,20 +24738,21 @@ const D87={merlin:'Your spells hit 25% harder, and half of them use no rune.',ro
   boud:'The more you are hurt, the harder you hit, up to 60% more.',gawain:'One hit in four heals you by as much as it hurts them.',lance:'One blow in three never misses, whatever armour they wear.'};
 /* what shops pay on (half of this), and what the armourer in London asks: 1.5 million coins a set (Russell, 25 Dec). The first stays low, or
    hunting legends to sell the pieces would pay far more than anything else */
-const PV87=[30000,20000,20000],BUY87=[700000,400000,400000];
+const PV87=[30000,20000,20000],BUY87=(q,j)=>q.w==='sword'?[700000,300000,250000][j]:[700000,400000,400000][j];
 /* und68 keeps them out of the London shops' own sorting (the armourer gets them further down) and the auction houses' own lots */
-SET80.forEach((q,n)=>SP3.forEach((s,j)=>I('s87_'+q.id+'_'+s,{n:q.n+' '+q.p[j],v:PV87[j],p87:BUY87[j],ic:s==='shield'&&n<2?'set87':s,col:q.c,slot:s,b:DEF87[q.id].b[j],req:DEF87[q.id].req,s87:q.id,sn87:n,und68:'A piece of armour from a legend.'})));
-/* the pieces of each set. Merlin's and Robin's got a hat and boots in 6.0 (the items are in v100a); the spell book and the quiver are extras now */
-const SL87=k=>k==='merlin'||k==='robin'?['head','body','legs','feet']:SP3,ALL87=k=>k==='merlin'||k==='robin'?[...SL87(k),'shield']:SP3;
+SET80.forEach((q,n)=>SP3.forEach((s,j)=>I('s87_'+q.id+'_'+s,{n:q.n+' '+q.p[j],v:PV87[j],p87:BUY87(q,j),ic:s==='shield'&&n<2?'set87':s,col:q.c,slot:s,b:DEF87[q.id].b[j],req:DEF87[q.id].req,s87:q.id,sn87:n,und68:'A piece of armour from a legend.'})));
+/* the pieces of each set. Merlin's and Robin's got a hat and boots in 6.0, and the other three a helm of their own (the items are in v100a); the spell book and the quiver are extras now */
+const light87=k=>k==='merlin'||k==='robin';
+const SL87=k=>light87(k)?['head','body','legs','feet']:['head','body','legs','shield'],ALL87=k=>light87(k)?[...SL87(k),'shield']:SL87(k);
 /* the five of the main game. The tournament adds the gods to its own list later on (v100d) */
 const SET87=SET80.slice();
 const id87=(id,s)=>IID['s87_'+id+'_'+s],is87=id=>!!(ITEMS[id]&&ITEMS[id].s87),set87=id=>SET87.find(q=>q.id===id);
-{const _ic=icon;icon=function(id){const d=ITEMS[id];if(d&&d.s87){if(!ICN[id])ICN[id]=setPic80(d.slot,d.sn87);return ICN[id]}return _ic(id)}}
+{const _ic=icon;icon=function(id){const d=ITEMS[id];if(d&&d.s87&&d.slot!=='head'&&d.slot!=='feet'){if(!ICN[id])ICN[id]=setPic80(d.slot,d.sn87);return ICN[id]}return _ic(id)}}
 
 /* ---------- which set is on, and is it working ---------- */
 /* the whole set someone wears, from any list of worn things (yours, or another player's) */
 function worn87(eq){const b=eq&&eq.body!=null&&ITEMS[eq.body],k=b&&b.s87;const on=s=>eq[s]===id87(k,s);
-  /* the old three still work for anybody who has them */return k&&on('legs')&&(on('shield')||SL87(k).length===4&&on('head')&&on('feet'))?k:''}
+  /* Merlin's and Robin's old three still work for anybody who has them. Whoever had one of the others was given its helm (v100a) */return k&&on('legs')&&(light87(k)?on('shield')||on('head')&&on('feet'):on('shield')&&on('head'))?k:''}
 function on87(){if(!G)return'';const k=worn87(G.eq),w=G.eq.weapon!=null?ITEMS[G.eq.weapon]:null;return k&&DEF87[k].sty===(w&&w.bow?'range':w&&w.magic?'magic':'melee')?k:''}
 /* do you have a piece anywhere: worn, bag, bank, the secret room or the post */
 function has87(id){return countItem(id)>0||G.bank[id]>0||SLOTS.some(s=>G.eq[s]===id)||(G.st27||{})[id]>0||(G.post27||[]).some(p=>p.it.some(q=>q[0]===id))}
@@ -24784,12 +24793,12 @@ function xp87(sk,d){giveXp(sk,d*10);giveXp('Hitpoints',d*3.3)}
 /* the outfits are picked by an item's name, so each piece borrows one it knows. These are never items in the game: they have no number */
 SET87.forEach(q=>{const L=q.w==='bow';ITEMS['lb87'+q.id]={n:L?'Leather body':'Platebody',col:q.c,slot:'body'};ITEMS['ll87'+q.id]={n:L?'Leather chaps':'Platelegs',col:q.c,slot:'legs'};ITEMS['lh87'+q.id]={n:{robin:'Leather coif',boud:'Horns',gawain:'Crown'}[q.id]||'Full helm',col:q.c,slot:'head'}});
 const HATN87=HAT36.findIndex(q=>q[0]==='wizard');
-/* Merlin's is a robe, a pointed hat and purple cloth. The others are leather and a hood, or plate with their own helmet. The headgear comes with the whole set, over a plain helm or a bare head, never over a special hat */
-{const _d=ch29Dress;ch29Dress=function(root,L,eq){const b=eq&&ITEMS[eq.body],l=eq&&ITEMS[eq.legs],bk=b&&b.s87,lk=l&&l.s87;if(!bk&&!lk)return _d.apply(this,arguments);
+/* Merlin's is a robe, a pointed hat and purple cloth. The others are leather and a hood, or plate with their own helmet. The helms are pieces of their own. Only Merlin's and Robin's old sets of three still bring the hat with them, over a plain helm or a bare head */
+{const _d=ch29Dress;ch29Dress=function(root,L,eq){const b=eq&&ITEMS[eq.body],l=eq&&ITEMS[eq.legs],bk=b&&b.s87,lk=l&&l.s87,h0=eq&&ITEMS[eq.head],hk=h0&&h0.s87&&!light87(h0.s87)?h0.s87:'';if(!bk&&!lk&&!hk)return _d.apply(this,arguments);
   const e=Object.assign({},eq),hd=ITEMS[eq.head],w=worn87(eq);L=mig36(L);
   if(bk==='merlin'){Object.assign(L,{top:2,tc:8,sl:0,sh:0,sc:0});delete e.body}else if(bk)e.body='lb87'+bk;
   if(lk==='merlin'){Object.assign(L,{legs:2,lc:8,lw:0});delete e.legs}else if(lk)e.legs='ll87'+lk;
-  if(w&&(!hd||hd.tier!==undefined)){if(w==='merlin'){Object.assign(L,{hat:HATN87,hatc:8});delete e.head}else e.head='lh87'+w}
+  if(hk)e.head='lh87'+hk;else if(w&&(!hd||hd.tier!==undefined)){if(w==='merlin'){Object.assign(L,{hat:HATN87,hatc:8});delete e.head}else e.head='lh87'+w}
   return _d.call(this,root,L,e)}}
 /* a spell book and a quiver are not held up like a shield */
 {const _k=kpFor26;kpFor26=function(it){return it&&it.s87&&it.slot==='shield'?(it.ic==='set87'?null:it.s87==='gawain'?'shgold':it.s87==='lance'?'shheater':'shround'):_k.apply(this,arguments)}}
@@ -24806,7 +24815,7 @@ const need87=q=>Object.keys(q).map(k=>({Magic:'Legend',Ranged:'Archery',Defence:
 const legTxt87=i=>{const k=setOf87('lg'+i);return k?' \u00b7 sometimes '+esc(set87(k).n)+' armour':''};
 const shop87=()=>OBJ.find(o=>o&&o.k==='shop42'&&o.shop==='ox_arm');
 function sets87(){const draw=()=>mhead('Armour sets')+tabs6('sets87')+'<p class="n87">Legends hold these. Open their loot bags to look: about 1 bag in 4 from the easier ones, and every bag from the hardest. Pieces you don\u2019t have come first.</p><p class="n87"><b>Or buy them:</b> Albert Crane & Sons on Oxford Street in London has every piece, for 1.5 million coins a set.'+(shop87()?' <button data-a="go87">Show me the way</button>':'')+'</p>'+
-  [...SET87.filter(q=>SL87(q.id).length>3),HP6,...SET87.filter(q=>SL87(q.id).length<4)].map((q,n)=>{const T=n===0?'<h4 class="h6">Quick and light <i>mostly attack</i></h4>':n===3?'<h4 class="h6">Strong and steady <i>mostly defence</i></h4>':'';if(q===HP6)return T+card6(q);const d=DEF87[q.id],S=SL87(q.id),have=S.filter(s=>has87(id87(q.id,s))).length;return T+'<div class="st87'+(S.length>3?' st6':'')+'"><div class="im87'+(S.length>3?' im6':'')+'">'+S.map(s=>{const id=id87(q.id,s),h=has87(id);return'<span class="'+(h?'':'no')+'" title="'+esc(ITEMS[id].n)+(h?'':' (not found yet)')+'"><img alt="'+esc(ITEMS[id].n)+(h?'':', not found yet')+'" src="'+icon(id)+'"></span>'}).join('')+'</div><div><b>'+esc(q.n)+' set <i>'+have+' of '+S.length+'</i></b><p>'+D87[q.id]+'</p><small>With a '+d.wn+' in hand. Needs '+need87(d.req)+'.</small><small>From '+esc(who87(q.id))+'.</small></div></div>'}).join('')+
+  [...SET87.filter(q=>light87(q.id)),HP6,...SET87.filter(q=>!light87(q.id))].map((q,n)=>{const T=n===0?'<h4 class="h6">Quick and light <i>mostly attack</i></h4>':n===3?'<h4 class="h6">Strong and steady <i>mostly defence</i></h4>':'';if(q===HP6)return T+card6(q);const d=DEF87[q.id],S=SL87(q.id),have=S.filter(s=>has87(id87(q.id,s))).length;return T+'<div class="st87'+(S.length>3?' st6':'')+'"><div class="im87'+(S.length>3?' im6':'')+'">'+S.map(s=>{const id=id87(q.id,s),h=has87(id);return'<span class="'+(h?'':'no')+'" title="'+esc(ITEMS[id].n)+(h?'':' (not found yet)')+'"><img alt="'+esc(ITEMS[id].n)+(h?'':', not found yet')+'" src="'+icon(id)+'"></span>'}).join('')+'</div><div><b>'+esc(q.n)+' set <i>'+have+' of '+S.length+'</i></b><p>'+D87[q.id]+'</p><small>With a '+d.wn+' in hand. Needs '+need87(d.req)+'.</small><small>From '+esc(who87(q.id))+'.</small></div></div>'}).join('')+
   '<div class="row" style="margin-top:8px"><button data-a="close">Close</button></div>';modal(draw(),draw)}
 ACT.sets87=sets87;ACT.go87=()=>{const o=shop87();if(!o)return;closeModal();navSet('Albert Crane & Sons',o.x+1,o.y+(o.rot?-1:3))};
 /* the armourer on Oxford Street sells them, a piece at a time or whatever is missing from a set in one go */
@@ -26091,6 +26100,11 @@ LSP6.forEach((s,j)=>I('g6_hip_'+s,{n:'Hippolyta\u2019s '+HP6.it[j],v:[15000,2500
 /* Merlin's and Robin Hood's get a hat and boots, and with those they no longer need the spell book or the quiver (v87a knows them as pieces) */
 [['merlin','head','pointed hat',{d:5,ma:9,ms:2},{Magic:50}],['merlin','feet','boots',{d:3,ma:6,ms:2},{Magic:50}],['robin','head','feathered hat',{d:6,ra:13,rs:1},{Ranged:50}],['robin','feet','boots',{d:4,ra:8,rs:1},{Ranged:50}]].forEach(([id,s,n,b,req])=>{const q=set87(id);
   I('s87_'+id+'_'+s,{n:q.n+' '+n,v:s==='head'?15000:10000,p87:s==='head'?250000:150000,ic:s==='head'?'helm':'boot',col:q.c,slot:s,b,req,s87:id,sn87:SET80.indexOf(q),n6:1,und68:'A piece of armour from a legend.'})});
+/* and the three knights' sets a helm of their own: until 6.0 it only showed by itself once the rest was on (Russell, 26 Dec: "let's make a head slot ... in general") */
+[['boud','horned helm'],['gawain','crown'],['lance','full helm']].forEach(([id,n])=>{const q=set87(id);I('s87_'+id+'_head',{n:q.n+' '+n,v:15000,p87:250000,ic:'helm',col:q.c,slot:'head',b:{d:18,ra:-1},req:DEF87[id].req,s87:id,sn87:SET80.indexOf(q),n6:1,und68:'A piece of armour from a legend.'})});
+/* whoever already had the other three gets the helm: on their head if they wear the set and nothing special there, else in the bank */
+function helm6(){if(!G||G.hm6)return;G.hm6=1;for(const id of['boud','gawain','lance']){const h=id87(id,'head');if(has87(h)||!['body','legs','shield'].every(s=>has87(id87(id,s))))continue;const o=G.eq.head,on=['body','legs','shield'].every(s=>G.eq[s]===id87(id,s))&&(o==null||ITEMS[o].tier!==undefined);
+    if(on){if(o!=null)G.bank[o]=(G.bank[o]||0)+1;G.eq.head=h}else G.bank[h]=(G.bank[h]||0)+1;log(ITEMS[h].n+' is yours: '+set87(id).n+' set has a piece for your head now. It is '+(on?'on your head'+(o!=null?', and your old one is in the bank':''):'in your bank')+'.','g')}}
 const id6=(id,s)=>IID['g6_'+id+'_'+s],is6=id=>!!(ITEMS[id]&&ITEMS[id].g6),row6=id=>id==='wy'?WY6:id==='hip'?HP6:god6(id),slots6=id=>id==='wy'?WSP6:id==='hip'?LSP6:SP6,camp6=id=>id==='wy'||id==='hip';
 const has6=id=>countItem(id)>0||G.bank[id]>0||SLOTS.some(s=>G.eq[s]===id)||(G.st27||{})[id]>0||(G.post27||[]).some(p=>p.it.some(q=>q[0]===id));
 const got6=id=>slots6(id).filter(s=>has6(id6(id,s))).length,worn6=(id,eq)=>slots6(id).filter(s=>(eq||G.eq)[s]===id6(id,s)).length;
@@ -26288,7 +26302,7 @@ function unpack6(){packs6();const S=G.gd6;delete G.gd6;if(!S)return;const ok=(k,
   for(const s in S.eq||{})if(ok(S.eq[s],1)){if(G.eq[s]==null&&!(ITEMS[IID[S.eq[s]]].h2&&G.eq.shield!=null))G.eq[s]=IID[S.eq[s]];else bag(S.eq[s],-1)}
   for(const[i,k]of S.inv||[])bag(k,i);for(const k in S.bank||{})bank(k,S.bank[k]);for(const k in S.st||{})if(ok(k,S.st[k])){G.st27=G.st27||{};G.st27[IID[k]]=S.st[k]}
   for(const[t,k,n]of S.post||[]){const p=(G.post27||[]).find(p=>p.t===t);if(p&&ok(k,n))p.it.push([IID[k],n]);else bank(k,n)}try{updatePlayerGear()}catch(e){}}
-{const _l=load;load=function(){const ok=_l.apply(this,arguments);if(ok)unpack6();return ok};const _n=newGame;newGame=function(){const r=_n.apply(this,arguments);packs6();return r}}
+{const _l=load;load=function(){const ok=_l.apply(this,arguments);if(ok){unpack6();try{helm6();if(R.pm)updatePlayerGear()}catch(e){console.warn('helm6',e)}}return ok};const _n=newGame;newGame=function(){const r=_n.apply(this,arguments);packs6();return r}}
 Object.assign(NET50.fields,{gd6:['int','this game knows the god and wyvern sets, so they can be traded','play/v100a']});
 {const _p=pres26;pres26=function(o){const r=_p(o);r.gd6=1;return r}}
 {const _pc=peersChanged;peersChanged=function(ch){_pc.apply(this,arguments);try{for(const p of ch.peers||[]){const q=NET.peers.get(p.peer);if(q)q.gd6=clean50(p.presence).gd6===1}}catch(e){console.warn('gd6',e)}}}
@@ -26296,8 +26310,8 @@ const pk6=k=>IID[k]!=null&&(is6(IID[k])||ITEMS[IID[k]].n6===1),ok6=()=>{const t=
 const no6=()=>log(((PL26.tr||{}).n||'Your friend')+' is on an older version of the game without the god sets, so they would be lost. They stay in your bag.','b');
 {const _i=ACT.tri26;ACT.tri26=function(d){if(pk6(d.v)&&!ok6()){no6();return}return _i.apply(this,arguments)}}
 {const _k=ACT.trok26;ACT.trok26=function(){const t=PL26.tr;if(t&&t.o.some(r=>pk6(r[0]))&&!ok6()){t.o=t.o.filter(r=>!pk6(r[0]));t.ok='';no6();push26();rd26c();return}return _k.apply(this,arguments)}}
-{const _m=trModal26;trModal26=function(){const r=_m.apply(this,arguments),f=ui.modal,g=()=>{const h=f();if(!PL26.tr||!/data-v="(g6_|s87_(merlin|robin)_(head|feet))/.test(h)||ok6())return h;
-    return h.replace(/data-v="(g6_\w+|s87_(merlin|robin)_(head|feet))"(?! disabled)/g,'$& disabled').replace('<div class="row tr26">','<p class="mut" style="margin:2px 0 4px">The newest armour stays with you: '+esc(PL26.tr.n||'your friend')+' has an older version of the game without it.</p>$&')};
+{const _m=trModal26;trModal26=function(){const r=_m.apply(this,arguments),f=ui.modal,g=()=>{const h=f();if(!PL26.tr||!/data-v="(g6_|s87_[a-z]+_(head|feet))/.test(h)||ok6())return h;
+    return h.replace(/data-v="(g6_\w+|s87_[a-z]+_(head|feet))"(?! disabled)/g,'$& disabled').replace('<div class="row tr26">','<p class="mut" style="margin:2px 0 4px">The newest armour stays with you: '+esc(PL26.tr.n||'your friend')+' has an older version of the game without it.</p>$&')};
   ui.modal=g;$('#mbox').innerHTML=g();return r}}
 {const _s=ACT.asell;ACT.asell=function(d){const s=G.inv[+d.v];if(s&&is6(s[0])){log('The auctioneer shakes his head. "I dare not put a price on that."','b');return}return _s.apply(this,arguments)}}
 TIP35.push('Better than Starmetal: wyvern armour, from the wyverns at Mordiford by Hereford.','The gods left their armour with guardians, each by a real place. See the Armour sets button on your Gear page.');
@@ -26441,7 +26455,7 @@ for(const k of['herc','thor','houyi','neith','robin'])if(MESH6[k+'_head']){const
 
 /* ---------- pictures ---------- */
 /* a photograph of the piece itself, in the pose it was made in. The paint loads a moment after the game: until then the old drawing stands in */
-const PH6={},PHS6=/^(he|bo|le)[0-6]$/,ph6=d=>d&&d.key&&(PHS6.test(d.key)||(d.g6||d.s87)&&(d.slot==='body'||d.slot==='legs'||d.slot==='head'&&d.g6==='wy'));
+const PH6={},PHS6=/^(he|bo|le)[0-6]$/,ph6=d=>d&&d.key&&(PHS6.test(d.key)||(d.g6||d.s87)&&(d.slot==='body'||d.slot==='legs'||d.slot==='head'&&(d.g6==='wy'||d.s87&&!light87(d.s87))));
 function photo6(d){const slot=d.slot,L=mig36({g:'m',top:0,legs:0,feet:0}),root=ch29Make(L,{[slot]:d.id}),c=root.userData.c29,keep=slot==='body'?/_(Body_Armor|Body|Body_Belts?|Acc_\w+)$/:slot==='legs'?/_(Legs_Armor|Legs|Feet_Kneepads)$/:/_Head_/;let ok=true;
   for(const p of c.parts.slice()){if(!keep.test(p.name)){c.arm.remove(p);continue}const t=p.material.map;if(t&&!(t.image&&(t.image.complete===undefined||t.image.complete)&&t.image.width))ok=false}if(!ok)return null;
   const rm=[];/* bracelets hang on the arms, which are not in the picture */root.traverse(o=>{if(o.userData.d6&&o.parent&&/^(lowerarm|hand)/.test(o.parent.name)&&slot==='body'){rm.push(o);return}if(o.isMesh&&!o.isSkinnedMesh&&o.material.blending===THREE.AdditiveBlending)rm.push(o.parent&&o.parent.userData.d6?o:o.parent)});rm.forEach(o=>o&&o.parent&&o.parent.remove(o));root.updateMatrixWorld(true);return shot6(root,slot)}
@@ -26467,26 +26481,27 @@ document.head.insertAdjacentHTML('beforeend','<style id="css6c">.up6{position:ab
    - Light sets (Merlin, Robin Hood, Hippolyta): only the level of the skill they are for, thin armour, a strong attack.
    - Wyvern: Armour 65, any weapon, and everything hurts a little less.
    - Gods: 75 in the skill and 75 Armour for the hat, chest and legs; the two-handed weapon needs only the 75 in its skill, and has a power
-     that is ready again every 45 seconds. In the match a hat goes where the shield would, as two hands leave no room for one.
+     that is ready again every 45 seconds. Two hands leave no room for a shield. Hats and helms have the head slot.
    Both teams find, buy and wear all of it, and computer players on either side are as likely to go for it.
    The order of the rows matters: a piece is written as its place in SET80 plus 6. ===== */
 {const L=[0,1].map(i=>SET80[i]),sk={melee:'sword',range:'bow',magic:'staff'},IK=(id,b)=>b.map(s=>id+'_'+s);
   /* the bag pictures of the old spell book and quiver were made from these names, so they change only now */
-  L.forEach((q,i)=>{const id='s87_'+q.id;Object.assign(q,{g:2,hat:1,light:1,rq:[[q.w,50]],p:q.p.slice(0,2).concat('hat'),ik:IK(id,['body','legs','head']),boots:id+'_feet'})});
-  const add=q=>{const i=SET80.push(q)-1;const c=q.cost||[5000,3500,3500];SP3.forEach((s,j)=>SHOP80.push({id:'a'+s+(6+i),tab:'s',L:{k:'a',s,t:6+i},n:1,c:c[j]}));return i};
-  add({id:'hip',n:'Hippolyta\u2019s',w:'sword',g:2,c:HP6.c,p:['war tunic','war skirt','gold circlet'],d:'One blow in four is followed by a second, quicker one',rq:[['sword',50]],hat:1,light:1,ik:IK('g6_hip',['body','legs','head']),boots:'g6_hip_feet',set:{t:'again',p:.25,w:'And again!'}});
-  add({id:'wyv',n:'Wyvern',w:'',g:5,c:WY6.c,p:['platebody','platelegs','helm'],d:'Works with any weapon. Everything hurts you nearly a fifth less',rq:[['def',65]],hat:1,ik:IK('g6_wy',['body','legs','head']),set:{t:'tough'}});
+  const HT=['body','legs','head'],W4=PCS80;
+  L.forEach((q,i)=>{const id='s87_'+q.id,sh=SHOP80.find(x=>x.L.s==='shield'&&x.L.t===6+i);sh.id='ahead'+(6+i);sh.L={k:'a',s:'head',t:6+i};Object.assign(q,{pcs:HT,g:2,light:1,rq:[[q.w,50]],p:q.p.slice(0,2).concat('hat'),ik:IK(id,['body','legs','head']),boots:id+'_feet'})});
+  const add=q=>{const i=SET80.push(q)-1;const c=q.cost||PR80[q.pcs.length];q.pcs.forEach((s,j)=>SHOP80.push({id:'a'+s+(6+i),tab:'s',L:{k:'a',s,t:6+i},n:1,c:c[j]}));return i};
+  add({id:'hip',n:'Hippolyta\u2019s',w:'sword',g:2,pcs:HT,c:HP6.c,p:['war tunic','war skirt','gold circlet'],d:'One blow in four is followed by a second, quicker one',rq:[['sword',50]],light:1,ik:IK('g6_hip',['body','legs','head']),boots:'g6_hip_feet',set:{t:'again',p:.25,w:'And again!'}});
+  add({id:'wyv',n:'Wyvern',w:'',g:5,pcs:W4,c:WY6.c,p:['platebody','platelegs','shield','helm'],d:'Works with any weapon. Everything hurts you nearly a fifth less',rq:[['def',65]],ik:IK('g6_wy',W4),set:{t:'tough'}});
   const D={stun:'One hit in four stuns them for a moment',strong:'Every blow lands nearly a fifth harder',double:'Nearly one blow in five hits twice as hard',hunt:'Anyone below half health is hit nearly half as hard again',ninth:'Every ninth shot is a sun shot: it can\u2019t miss, and hits more than twice as hard',heal:'One hit in four heals you by as much as it hurts them',again:'One spell in four is followed by a second bolt, free',splash:'One spell in three breaks like a wave and hurts everyone beside them too',haste:'Three spells in ten are so quick that the next one follows at once'},
     PD={thor:'twice as hard, and everyone close by is stunned',herc:'more than twice as hard, and half of it heals you',nuada:'a flash that stops everyone close by',art:'three arrows at once',houyi:'fire falls on everyone close by',neith:'golden threads tie up everyone close by',zeus:'three bolts, and lightning jumps to everyone close by',pos:'the ground shakes and a wave stops everyone close by',quetz:'two spells in one, and the wind throws everyone back'},
     W={double:'Twice as hard!',ninth:'Sun shot!',splash:'Splash!',again:'Second bolt!'};
   GOD6.forEach(q=>{const s=sk[q.sty],t=6+GW80[s].length,wk=s+t;
     GW80[s].push({k:'g6_'+q.id+'_weapon',n:q.n+'\u2019s '+q.it[3],pw:Object.assign({},q.pw,{d:PD[q.id]})});SHOP80.push({id:'w'+wk,tab:'w',L:{k:'w',s,t},n:1,c:14000});
-    add({id:q.id,n:q.n+'\u2019s',w:s,g:5,c:q.c,p:[q.it[1],q.it[2],q.it[0]],d:D[q.set.t],rq:[[s,75],['def',75]],hat:1,god:1,cost:[8000,6000,6000],ik:IK('g6_'+q.id,['body','legs','head']),set:Object.assign({},q.set,{w:W[q.set.t]},q.set.t==='ninth'?{m:2.4}:{}),wk:[wk],wn:q.wn,pn:q.pw.n,pd:PD[q.id]})});
+    add({id:q.id,n:q.n+'\u2019s',w:s,g:5,pcs:HT,c:q.c,p:[q.it[1],q.it[2],q.it[0]],d:D[q.set.t],rq:[[s,75],['def',75]],god:1,cost:[8000,6000,6000],ik:IK('g6_'+q.id,['body','legs','head']),set:Object.assign({},q.set,{w:W[q.set.t]},q.set.t==='ninth'?{m:2.4}:{}),wk:[wk],wn:q.wn,pn:q.pw.n,pd:PD[q.id]})});
 }
 document.head.insertAdjacentHTML('beforeend','<style id="css6d">.pw80.rd img{filter:drop-shadow(0 0 5px #ffd24a)}.pw80.wt img{opacity:.45}.pw80.ar{animation:pw80a .5s infinite alternate}@keyframes pw80a{to{filter:brightness(1.35)}}</style>');
 
 /* ===== news600 (6.0): the gods' armour and the Armour level, for the News tab ===== */
-try{NEWS46.unshift({v:"6.0",d:"26 Dec",t:"Armour of the gods!",s:"See Armour sets on your Gear page for where to find it.",c:["Nine gods left their armour behind: Thor, Hercules, Nuada, Artemis, Hou Yi, Neith, Zeus, Poseidon and Quetzalcoatl. Each has a hat, a chest piece, leg armour and a two-handed weapon with its own power","A guardian holds each set, beside a real place, from the Jelling Stones to the Temple of Concordia. It takes about an hour to win a whole set","Armour is a level of its own now. Yours starts at your Fighting level. On your Gear page, choose whether fights teach you Attack, Defence or Both","Wyvern armour is one step up from Starmetal. The wyverns live at Mordiford, by Hereford","Light sets need no Armour level: Merlin\u2019s, Robin Hood\u2019s, and Hippolyta\u2019s, from the Amazon warriors in the south of Italy","Every metal looks different, on you and in your bag. A green arrow marks anything better than what you have on"]})}catch(e){}
+try{NEWS46.unshift({v:"6.0",d:"26 Dec",t:"Armour of the gods!",s:"See Armour sets on your Gear page for where to find it.",c:["Nine gods left their armour behind: Thor, Hercules, Nuada, Artemis, Hou Yi, Neith, Zeus, Poseidon and Quetzalcoatl. Each has a hat, a chest piece, leg armour and a two-handed weapon with its own power","Hats and helms have a slot of their own in the tournament now, so a shield stays a shield. Boudica’s, Gawain’s and Lancelot’s sets each have a real helm, and if you had the set, its helm is yours already","A guardian holds each set, beside a real place, from the Jelling Stones to the Temple of Concordia. It takes about an hour to win a whole set","Armour is a level of its own now. Yours starts at your Fighting level. On your Gear page, choose whether fights teach you Attack, Defence or Both","Wyvern armour is one step up from Starmetal. The wyverns live at Mordiford, by Hereford","Light sets need no Armour level: Merlin\u2019s, Robin Hood\u2019s, and Hippolyta\u2019s, from the Amazon warriors in the south of Italy","Every metal looks different, on you and in your bag. A green arrow marks anything better than what you have on"]})}catch(e){}
 
 boot();
 </script></body></html>
