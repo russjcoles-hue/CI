@@ -37,7 +37,7 @@ const TRAVEL=[
 ['Steam train','5 coins for every 60 steps of line, at least 15','Quicker than a coach','The real railways of 1851, with 146 lines across Britain, Europe and America.'],
 ['Hot-air balloon','1,500 coins plus 20 a mile. The London airports charge 2,500 plus 15 a mile','Quickest over land','Fly between balloon fields. Look for the yellow balloon sign.'],
 ['Ocean balloon','2,500 coins plus 5 a mile','The quick way to America','From the big airports only, between Europe and America.'],
-['Ferry','Free to a few hundred coins','393 crossings','Talk to the ferry master on the quay.'],
+['Ferry','Free to a few hundred coins','404 crossings','Talk to the ferry master on the quay.'],
 ['Steam liner','See the ferry master','A longer trip','Liverpool and Southampton to New York and back.'],
 ['Cruise','About 120 coins','As long as you like','Seven or eight landmarks in one trip, and each counts as visited.'],
 ['Walking','Free','Slow','Run energy lasts longer as Fitness goes up.']];
