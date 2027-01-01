@@ -43,11 +43,11 @@ const TRAVEL=[
 ['Walking','Free','Slow','Run energy lasts longer as Fitness goes up.']];
 const PROPERTY=[
 ['Flat','5,000','Bank chest, bed and a free teleport to the door. City flats with a deed cost about 12,000.'],
-['Cottage','15,000','One storey and a small garden. You decorate it and friends can visit.'],
-['Town house','50,000','Two storeys, with room for a workshop.'],
-['Manor house','150,000','Three bays and grounds: orchard, stables, greenhouse, maze. The estate extras below need one.'],
+['Cottage','15,000','One storey and a small garden. Press Decorate at home to change walls, roof, doors, floors and furniture, paying with resources or with coins (coins cost a quarter more). One piece of land to fence off. Friends can visit.'],
+['Town house','50,000','Two storeys, with room for a workshop, limestone, stone-tile roofs and climbing plants to choose from, and two pieces of land to fence off.'],
+['Manor house','150,000','Three bays and twice the land: orchard, stables, greenhouse, maze, and up to eight pieces to fence off, each with its own edge, ground, planting, gate and middle. Marble and stained glass are only for manors. The estate extras below need one.'],
 ['Pub','about 27,000 to 30,000','Pays about 2% of its price a day if the beer, floor and larder are looked after. Loses money if they are not.'],
-['Estate mine','2,500,000','Your own copper, tin and iron. Costs 5,000 a day to run. Deeper seams cost 500,000 to 2,500,000 more.'],
+['Estate mine','2,500,000','Your own copper, tin and iron, through a tunnel you place on your land. Or build it from 4,000 stone, 800 beams, 800 steel bars and 400 gold bars. Costs 5,000 a day to run. Deeper seams cost 500,000 to 2,500,000 more.'],
 ['Groundskeeper','250,000','Picks your veg, berries, eggs and honey each day and banks them.'],
 ['Butler','400,000','Banks your bag and collects your daily gifts.'],
 ['Lodger','150,000','Pays 3,000 coins a day. Earns its price back in 50 days, the best return of the lot.'],
