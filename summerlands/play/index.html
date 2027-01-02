@@ -34188,7 +34188,7 @@ camLift=function(tx,tz){const C=R.cam.position,S=SE136;S.pull+=(S.want-S.pull)*.
 
 /* ---------- as sharp as it can be ---------- */
 const PR136={hi:[1.5,2,2.5],lo:[1,1.15,1.5],cur:null,q:-1,t:0,n:0,cap:9,wait:0,bad:0};
-{const _r=resize;resize=function(){const q=clamp(ui.q|0,0,2),S=PR136;if(S.q!==q){S.q=q;S.cur=GFX[q].pr;S.cap=9;S.t=S.n=0;S.wait=5}const was=GFX[q].pr;GFX[q].pr=S.cur;try{return _r.apply(this,arguments)}finally{GFX[q].pr=was}}}
+{const _r=resize;resize=function(){const q=clamp(ui.q|0,0,2),S=PR136;if(S.q!==q||S.set!==GFX[q].pr){/* a new setting, or somebody set its sharpness */S.q=q;S.set=S.cur=GFX[q].pr;S.cap=9;S.t=S.n=0;S.wait=5}const was=GFX[q].pr;GFX[q].pr=S.cur;try{return _r.apply(this,arguments)}finally{GFX[q].pr=was}}}
 {const _a=autoGfx;autoGfx=function(dt){const r=_a.apply(this,arguments),S=PR136,q=clamp(ui.q|0,0,2);if(document.hidden||dt<=0)return r;if(S.wait>0){S.wait-=dt;return r}S.t+=dt;S.n++;if(S.t<3)return r;const f=S.n/S.t;S.t=S.n=0;const dpr=window.devicePixelRatio||1;
   if(f>53&&S.cur<Math.min(S.hi[q],dpr,S.cap)){S.cur=Math.min(S.hi[q],S.cur+.25);S.wait=4;resize()}else if(f<40&&S.cur>S.lo[q]&&dpr>S.lo[q]){S.cap=S.cur=Math.max(S.lo[q],Math.min(S.cur,dpr)-.25);S.wait=4;resize()}
   else if(q===0&&f<21&&!A136.weak&&!A136.off&&++S.bad>2){/* a very slow phone: no drawn shadows, the round ones stay */A136.off=1;try{localStorage.setItem('roam-weak136',Date.now())}catch(e){}}return r}}
