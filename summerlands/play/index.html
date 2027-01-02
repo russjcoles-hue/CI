@@ -31658,7 +31658,7 @@ function again117(){CH117.k='';for(const[cv,f]of[...KEEP117])if(document.contain
 /* the same, painted once and then stamped, for a chart with a ship moving over it */
 function chart117(g,w,h,x0,y0,py){const k=[w,h,x0.toFixed(1),y0.toFixed(1),py.toFixed(2),RG28.s].join();if(CH117.k!==k){const c=CH117.c=CH117.c||document.createElement('canvas');c.width=w;c.height=h;ground117(c.getContext('2d'),w,h,x0,y0,py);CH117.k=k}g.drawImage(CH117.c,0,0)}
 /* go on once the pictures a still map asked for are here. Building the next part of the world stops the page, so they would come too late */
-function ready117(go){const t0=performance.now(),look=()=>{const wait=KEEP117.size&&[...PIC33.values()].some(e=>!e.c);if(!wait||performance.now()-t0>900)go();else setTimeout(look,30)};setTimeout(look,40)}
+function ready117(go){const t0=performance.now(),look=()=>{const wait=KEEP117.size&&[...PIC33.values()].some(e=>!e.c);if(!wait||performance.now()-t0>2500/* (8.8) the pictures may have to download first */)go();else setTimeout(look,30)};setTimeout(look,40)}
 /* the map table in your house: the whole world */
 let MAPT117=null;
 function table117(){if(MAPT117)return MAPT117;const c=document.createElement('canvas'),t=new THREE.CanvasTexture(c);c.width=768;c.height=532;t.encoding=THREE.sRGBEncoding;
